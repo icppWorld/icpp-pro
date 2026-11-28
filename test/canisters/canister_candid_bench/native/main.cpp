@@ -71,33 +71,35 @@ int main() {
                        "(7 : nat64)", "size = 55 : nat64");
 
   // Replying: the value itself is the reply, and last_reply_instructions
-  // names the case that made the count
+  // gives the method and n of the case that made the count. Each case has
+  // its own n, so a count left from another case shows
+  const auto check_last_reply = [&](const std::string &method,
+                                    const std::string &n) {
+    mockIC.run_test_text("last_reply_instructions: the method of " + method,
+                         last_reply_instructions, did,
+                         "last_reply_instructions", "()",
+                         "method = \"" + method + "\"");
+    mockIC.run_test_text(
+        "last_reply_instructions: the n of " + method, last_reply_instructions,
+        did, "last_reply_instructions", "()", "n = " + n + " : nat64");
+  };
   mockIC.run_test_text("reply_blob", reply_blob, did, "reply_blob",
                        "(100 : nat64)", "blob \"\\07\\26\\45");
-  mockIC.run_test_text("last_reply_instructions: the method of reply_blob",
-                       last_reply_instructions, did, "last_reply_instructions",
-                       "()", "method = \"reply_blob\"");
-  mockIC.run_test_text("last_reply_instructions: the n of reply_blob",
-                       last_reply_instructions, did, "last_reply_instructions",
-                       "()", "n = 100 : nat64");
+  check_last_reply("reply_blob", "100");
   mockIC.run_test_text("reply_text", reply_text, did, "reply_text",
-                       "(100 : nat64)", "\"abcdefghijklmnopqrstuvwxyzabcd");
+                       "(30 : nat64)", "\"abcdefghijklmnopqrstuvwxyzabcd\"");
+  check_last_reply("reply_text", "30");
   mockIC.run_test_text("reply_vec_nat64", reply_vec_nat64, did,
                        "reply_vec_nat64", "(10 : nat64)",
                        "11_400_714_819_323_198_485 : nat64");
+  check_last_reply("reply_vec_nat64", "10");
   mockIC.run_test_text("reply_mail_get", reply_mail_get, did, "reply_mail_get",
-                       "(100 : nat64)", "raw = blob");
+                       "(70 : nat64)", "raw = blob \"\\07\\26\\45");
+  check_last_reply("reply_mail_get", "70");
   mockIC.run_test_text("reply_mail_export_chunk", reply_mail_export_chunk, did,
                        "reply_mail_export_chunk", "(50 : nat64)",
                        "size = 50 : nat64");
-  mockIC.run_test_text(
-      "last_reply_instructions: the method of reply_mail_export_chunk",
-      last_reply_instructions, did, "last_reply_instructions", "()",
-      "method = \"reply_mail_export_chunk\"");
-  mockIC.run_test_text(
-      "last_reply_instructions: the n of reply_mail_export_chunk",
-      last_reply_instructions, did, "last_reply_instructions", "()",
-      "n = 50 : nat64");
+  check_last_reply("reply_mail_export_chunk", "50");
 
   return mockIC.test_summary();
 }

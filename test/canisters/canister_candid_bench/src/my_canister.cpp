@@ -85,8 +85,9 @@ template <typename Build>
 void reply_value(IC_API &ic_api, const char *method, uint64_t n, Build build) {
   const uint64_t start = IC_API::performance_counter(PC::Instructions);
   ic_api.to_wire(build());
-  g_last_reply = {method, n,
-                  IC_API::performance_counter(PC::Instructions) - start};
+  // Counted first: the method's string is not part of the reply
+  const uint64_t used = IC_API::performance_counter(PC::Instructions) - start;
+  g_last_reply = {method, n, used};
 }
 
 // How a case sends its value: encoded and hashed, or as the reply itself
@@ -564,7 +565,7 @@ void encode_small() {
   }                                                                            \
   void reply_##name() {                                                        \
     IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);               \
-    case_##name(ic_api, Reply{"reply_" #name});                                \
+    case_##name(ic_api, Reply{__func__});                                      \
   }
 ICPP_BENCH_CASE(mail_get)
 ICPP_BENCH_CASE(mail_export_chunk)

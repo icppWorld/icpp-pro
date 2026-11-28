@@ -895,7 +895,7 @@ bool utf8_reference(const uint8_t *s, size_t n) {
   return true;
 }
 
-// The verdict of the check and of the reference on s must both be valid
+// The verdicts of the check and of the reference on s must both be `valid`
 void check_utf8(const std::vector<uint8_t> &s, bool valid,
                 const std::string &where) {
   const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());

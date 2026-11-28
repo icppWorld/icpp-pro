@@ -1,4 +1,4 @@
-// Candid performance benchmarks: instructions per decode and per encode.
+// Candid performance benchmarks: instructions per decode, encode and reply.
 //
 // The email-canister cases use its own code: decode_smtp_request decodes with
 // CandidDecoder as its smtp/smtp_request.cpp does, decode_mail_send and the
@@ -67,6 +67,42 @@ template <typename Build> void encode_and_reply(IC_API &ic_api, Build build) {
   f.add(B.vec_uint8_t());
   reply(ic_api, instructions, f);
 }
+
+// The last reply case, for last_reply_instructions: a reply cannot carry its
+// own count, so a test reads it next, and checks it is of its own call
+struct LastReply {
+  const char *method = ""; // __func__ of the case: static, nothing to allocate
+  uint64_t n = 0;
+  uint64_t instructions = 0;
+};
+LastReply g_last_reply;
+
+// Replies with the value `build` returns, through IC_API::to_wire as a
+// canister does, and keeps the instructions of the building and the reply,
+// which include the IC's charges for taking the bytes in, with the method
+// and n they are of
+template <typename Build>
+void reply_value(IC_API &ic_api, const char *method, uint64_t n, Build build) {
+  const uint64_t start = IC_API::performance_counter(PC::Instructions);
+  ic_api.to_wire(build());
+  g_last_reply = {method, n,
+                  IC_API::performance_counter(PC::Instructions) - start};
+}
+
+// How a case sends its value: encoded and hashed, or as the reply itself
+struct Encode {
+  template <typename Build>
+  void operator()(IC_API &ic_api, uint64_t, Build build) const {
+    encode_and_reply(ic_api, build);
+  }
+};
+struct Reply {
+  const char *method;
+  template <typename Build>
+  void operator()(IC_API &ic_api, uint64_t n, Build build) const {
+    reply_value(ic_api, method, n, build);
+  }
+};
 
 uint64_t read_n(IC_API &ic_api) {
   uint64_t n = 0;
@@ -426,12 +462,11 @@ void encode_mail_list() {
 
 // As the email-canister's mail_get: a FullMessage with a raw message of n
 // bytes, seen by two
-void encode_mail_get() {
-  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
+template <typename Send> void case_mail_get(IC_API &ic_api, Send send) {
   const uint64_t n = read_n(ic_api);
   const Summary summary = make_summary(n);
   const std::vector<uint8_t> raw = make_blob(n);
-  encode_and_reply(ic_api, [&]() -> CandidType {
+  send(ic_api, n, [&]() -> CandidType {
     std::vector<CandidType> seen;
     seen.push_back(seen_value("2vxsx-fae", std::string("Alice"), 1));
     seen.push_back(seen_value("aaaaa-aa", std::nullopt, 2));
@@ -444,11 +479,11 @@ void encode_mail_get() {
 }
 
 // As the email-canister's mail_export_chunk: a chunk of n bytes, moved in
-void encode_mail_export_chunk() {
-  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
+template <typename Send>
+void case_mail_export_chunk(IC_API &ic_api, Send send) {
   const uint64_t n = read_n(ic_api);
   std::vector<uint8_t> data = make_blob(n);
-  encode_and_reply(ic_api, [&]() -> CandidType {
+  send(ic_api, n, [&]() -> CandidType {
     CandidTypeRecord r;
     r.append("data", CandidTypeVecNat8{std::move(data)});
     r.append("size", CandidTypeNat64{n});
@@ -457,27 +492,24 @@ void encode_mail_export_chunk() {
   });
 }
 
-void encode_blob() {
-  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
-  const std::vector<uint8_t> v = make_blob(read_n(ic_api));
-  encode_and_reply(ic_api,
-                   [&]() -> CandidType { return CandidTypeVecNat8{v}; });
+template <typename Send> void case_blob(IC_API &ic_api, Send send) {
+  const uint64_t n = read_n(ic_api);
+  const std::vector<uint8_t> v = make_blob(n);
+  send(ic_api, n, [&]() -> CandidType { return CandidTypeVecNat8{v}; });
 }
 
-void encode_text() {
-  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
-  const std::string s = make_text(read_n(ic_api));
-  encode_and_reply(ic_api, [&]() -> CandidType { return CandidTypeText{s}; });
+template <typename Send> void case_text(IC_API &ic_api, Send send) {
+  const uint64_t n = read_n(ic_api);
+  const std::string s = make_text(n);
+  send(ic_api, n, [&]() -> CandidType { return CandidTypeText{s}; });
 }
 
-void encode_vec_nat64() {
-  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
+template <typename Send> void case_vec_nat64(IC_API &ic_api, Send send) {
   const uint64_t n = read_n(ic_api);
   std::vector<uint64_t> v(n);
   for (uint64_t j = 0; j < n; ++j)
     v[j] = nat64_at(j);
-  encode_and_reply(ic_api,
-                   [&]() -> CandidType { return CandidTypeVecNat64{v}; });
+  send(ic_api, n, [&]() -> CandidType { return CandidTypeVecNat64{v}; });
 }
 
 void encode_vec_record10() {
@@ -520,4 +552,32 @@ void encode_small() {
     error.append("message", CandidTypeText{std::string("mailbox not found")});
     return CandidTypeVariant{"Err", error};
   });
+}
+
+// ---------------------------------------------------------------------------
+// The cases with a large value: encoded and hashed, or replied (updates, so
+// that last_reply_instructions can read the count after the reply)
+#define ICPP_BENCH_CASE(name)                                                  \
+  void encode_##name() {                                                       \
+    IC_API ic_api(CanisterQuery{std::string(__func__)}, false);                \
+    case_##name(ic_api, Encode{});                                             \
+  }                                                                            \
+  void reply_##name() {                                                        \
+    IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);               \
+    case_##name(ic_api, Reply{__func__});                                      \
+  }
+ICPP_BENCH_CASE(mail_get)
+ICPP_BENCH_CASE(mail_export_chunk)
+ICPP_BENCH_CASE(blob)
+ICPP_BENCH_CASE(text)
+ICPP_BENCH_CASE(vec_nat64)
+#undef ICPP_BENCH_CASE
+
+void last_reply_instructions() {
+  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
+  CandidTypeRecord r;
+  r.append("method", CandidTypeText{std::string(g_last_reply.method)});
+  r.append("n", CandidTypeNat64{g_last_reply.n});
+  r.append("instructions", CandidTypeNat64{g_last_reply.instructions});
+  ic_api.to_wire(r);
 }

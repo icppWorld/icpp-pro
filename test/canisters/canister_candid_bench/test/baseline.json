@@ -112,5 +112,32 @@
   },
   "encode vec record10 x 10000": {
     "instructions": 412424209
+  },
+  "reply blob 1 KB": {
+    "instructions": 235949
+  },
+  "reply blob 1.9 MB": {
+    "instructions": 108103924
+  },
+  "reply blob 100 KB": {
+    "instructions": 5703924
+  },
+  "reply mail_export_chunk 1.9 MB": {
+    "instructions": 108300362
+  },
+  "reply mail_get raw 1.9 MB": {
+    "instructions": 115090783
+  },
+  "reply text 1 KB": {
+    "instructions": 222339
+  },
+  "reply text 1.9 MB": {
+    "instructions": 108090438
+  },
+  "reply text 100 KB": {
+    "instructions": 5690438
+  },
+  "reply vec nat64 1.9 MB": {
+    "instructions": 114646023
   }
 }

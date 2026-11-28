@@ -70,5 +70,25 @@ int main() {
   mockIC.run_test_text("encode_small", encode_small, did, "encode_small",
                        "(7 : nat64)", "size = 55 : nat64");
 
+  // Replying: the value itself is the reply, and last_reply_instructions
+  // names the case that made the count
+  mockIC.run_test_text("reply_blob", reply_blob, did, "reply_blob",
+                       "(100 : nat64)", "blob \"\\07\\26\\45");
+  mockIC.run_test_text("last_reply_instructions after reply_blob",
+                       last_reply_instructions, did, "last_reply_instructions",
+                       "()", "method = \"reply_blob\"");
+  mockIC.run_test_text("reply_text", reply_text, did, "reply_text",
+                       "(100 : nat64)", "\"");
+  mockIC.run_test_text("reply_vec_nat64", reply_vec_nat64, did,
+                       "reply_vec_nat64", "(10 : nat64)", "vec {");
+  mockIC.run_test_text("reply_mail_get", reply_mail_get, did, "reply_mail_get",
+                       "(100 : nat64)", "raw = blob");
+  mockIC.run_test_text("reply_mail_export_chunk", reply_mail_export_chunk, did,
+                       "reply_mail_export_chunk", "(100 : nat64)",
+                       "size = 100 : nat64");
+  mockIC.run_test_text("last_reply_instructions after reply_mail_export_chunk",
+                       last_reply_instructions, did, "last_reply_instructions",
+                       "()", "n = 100 : nat64");
+
   return mockIC.test_summary();
 }

@@ -63,6 +63,8 @@ type Page = record { items : vec Summary; cursor : opt nat64 };
 type SeenBy = record { "principal" : principal; name : opt text; at_ns : nat64 };
 type FullMessage = record { summary : Summary; raw : blob; seen_by : vec SeenBy };
 type ExportChunk = record { data : blob; size : nat64; started_ns : nat64 };
+// The last reply case: its method, its n and its instructions
+type LastReply = record { method : text; n : nat64; instructions : nat64 };
 type SmtpError = variant { Err : record { code : nat64; message : text } };
 
 // Generic cases
@@ -98,5 +100,5 @@ service : {
     "reply_blob" : (nat64) -> (blob);
     "reply_text" : (nat64) -> (text);
     "reply_vec_nat64" : (nat64) -> (vec nat64);
-    "last_reply_instructions" : () -> (nat64) query;
+    "last_reply_instructions" : () -> (LastReply) query;
 };

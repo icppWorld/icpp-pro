@@ -1,4 +1,4 @@
-// Candid performance benchmarks: instructions per decode and per encode.
+// Candid performance benchmarks: instructions per decode, encode and reply.
 //
 // The email-canister cases use its own code: decode_smtp_request decodes with
 // CandidDecoder as its smtp/smtp_request.cpp does, decode_mail_send and the
@@ -68,9 +68,15 @@ template <typename Build> void encode_and_reply(IC_API &ic_api, Build build) {
   reply(ic_api, instructions, f);
 }
 
-// The instructions of the last reply case, for last_reply_instructions: a
-// reply cannot carry its own count
-uint64_t g_last_reply_instructions = 0;
+// The last reply case, for last_reply_instructions: a reply cannot carry its
+// own count, so a test reads it next, and checks it is of its own call
+struct LastReply {
+  std::string method;
+  uint64_t n = 0;
+  uint64_t instructions = 0;
+};
+LastReply g_last_reply;
+uint64_t g_last_n = 0; // the n of the case running
 
 // Replies with the value `build` returns, through IC_API::to_wire as a
 // canister does, and keeps the instructions of the building and the reply,
@@ -78,8 +84,9 @@ uint64_t g_last_reply_instructions = 0;
 template <typename Build> void reply_value(IC_API &ic_api, Build build) {
   const uint64_t start = IC_API::performance_counter(PC::Instructions);
   ic_api.to_wire(build());
-  g_last_reply_instructions =
+  g_last_reply.instructions =
       IC_API::performance_counter(PC::Instructions) - start;
+  g_last_reply.n = g_last_n;
 }
 
 // How a case sends its value: encoded and hashed, or as the reply itself
@@ -93,6 +100,7 @@ const auto reply_with = [](IC_API &ic_api, auto build) {
 uint64_t read_n(IC_API &ic_api) {
   uint64_t n = 0;
   ic_api.from_wire(CandidTypeNat64{&n});
+  g_last_n = n;
   return n;
 }
 
@@ -549,6 +557,7 @@ void encode_small() {
   void reply_##name() {                                                        \
     IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);               \
     case_##name(ic_api, reply_with);                                           \
+    g_last_reply.method = __func__;                                            \
   }
 ICPP_BENCH_CASE(mail_get)
 ICPP_BENCH_CASE(mail_export_chunk)
@@ -559,5 +568,9 @@ ICPP_BENCH_CASE(vec_nat64)
 
 void last_reply_instructions() {
   IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
-  ic_api.to_wire(CandidTypeNat64{g_last_reply_instructions});
+  CandidTypeRecord r;
+  r.append("method", CandidTypeText{g_last_reply.method});
+  r.append("n", CandidTypeNat64{g_last_reply.n});
+  r.append("instructions", CandidTypeNat64{g_last_reply.instructions});
+  ic_api.to_wire(r);
 }

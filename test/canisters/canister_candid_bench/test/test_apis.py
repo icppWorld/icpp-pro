@@ -529,18 +529,25 @@ def test__reply(
         network=network,
     )
     # The reply must be didc's bytes, byte for byte
-    assert fnv_of(bytes.fromhex(response.strip())) == builder(
-        n
+    size, fnv = builder(n)
+    assert fnv_of(bytes.fromhex(response.strip())) == (
+        size,
+        fnv,
     ), f"'{method}' replied other bytes than didc"
-    count = call_canister_api(
+    last = call_canister_api(
         icp_yaml_path=ICP_YAML_PATH,
         canister_name=CANISTER_NAME,
         canister_method="last_reply_instructions",
         network=network,
     )
-    m = re.search(r"\(([0-9_]+)", count)
-    assert m, f"no count in the reply: {count}"
+    # The count must be of this call, not of an earlier or another one
+    assert f'method = "{method}"' in last, f"not the count of '{method}': {last}"
+    m = re.search(r"\bn = ([0-9_]+)", last)
+    assert (
+        m and int(m.group(1).replace("_", "")) == n
+    ), f"not the count of n={n}: {last}"
+    m = re.search(r"instructions = ([0-9_]+)", last)
+    assert m, f"no count in the reply: {last}"
     used = int(m.group(1).replace("_", ""))
     # The size and hash are of the reply, as for an encode case
-    size, fnv = builder(n)
     check_baseline(f"reply {case}", {"instructions": used, "size": size, "fnv1a": fnv})

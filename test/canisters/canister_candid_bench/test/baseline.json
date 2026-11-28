@@ -18,13 +18,13 @@
     "instructions": 552317
   },
   "decode smtp_request body 1 KB": {
-    "instructions": 745844
+    "instructions": 741501
   },
   "decode smtp_request body 1.9 MB": {
-    "instructions": 15303094
+    "instructions": 15298751
   },
   "decode smtp_request body 100 KB": {
-    "instructions": 1543611
+    "instructions": 1539268
   },
   "decode text 1 KB": {
     "instructions": 445713
@@ -66,10 +66,10 @@
     "instructions": 8574102
   },
   "encode mail_get raw 1.9 MB": {
-    "instructions": 13004241
+    "instructions": 13004239
   },
   "encode mail_get raw 100 KB": {
-    "instructions": 964231
+    "instructions": 964229
   },
   "encode mail_list 50": {
     "instructions": 3314823
@@ -96,13 +96,13 @@
     "instructions": 448410
   },
   "encode vec nat64 1 KB": {
-    "instructions": 105439
+    "instructions": 105343
   },
   "encode vec nat64 1.9 MB": {
-    "instructions": 12684080
+    "instructions": 12683984
   },
   "encode vec nat64 100 KB": {
-    "instructions": 644040
+    "instructions": 643944
   },
   "encode vec record10 x 10": {
     "instructions": 537960

@@ -1,7 +1,7 @@
 # canister_candid_bench
 
 Measures how many instructions icpp-candid takes to decode and to encode
-Candid, on wasm, and guards against slowdowns in CI.
+Candid, and a whole reply, on wasm, and guards against slowdowns in CI.
 
 Each method replies with a `Result`:
 
@@ -25,6 +25,31 @@ And general ones: `blob`, `text` and `vec nat64` of 1 KB, 100 KB and 1.9 MB
 each way, a `vec` of 10-field records with 10, 1,000 and 10,000 elements each
 way, records of 10 and 50 fields, and a small `variant` reply.
 
+## Reply cases
+
+A `reply_*` method builds the same value as its `encode_*` twin, and replies
+with it through `IC_API::to_wire`, as a canister does. It counts the building,
+the serializing and the reply itself. That includes the IC's fee for taking a
+reply in: 500 instructions per `ic0.msg_reply_data_append`, plus 50 per byte
+(`BYTE_TRANSMISSION_COST_FACTOR` in the IC's
+`rs/embedders/src/wasmtime_embedder/linker.rs`).
+
+| Case (1.9 MB)  | encode | reply  |
+|----------------|-------:|-------:|
+| `blob`, `text` |   8.4M | 108.1M |
+| `mail_get`     |  13.0M | 115.1M |
+
+So for a large reply the fee is most of the cost, about 95M of 108M, and the
+bytes on the wire matter more than how they are encoded.
+
+A reply cannot carry its own count. The `reply_*` methods are updates, which
+keep it, and the test reads it next with the query `last_reply_instructions`.
+That returns the method and `n` of the call that made the count, and the test
+checks them.
+
+The cases: `blob` and `text` of 1 KB, 100 KB and 1.9 MB, `vec nat64`,
+`mail_get` and `mail_export_chunk` of 1.9 MB.
+
 ## How the tests check
 
 `test/test_apis.py`, against the deployed canister:
@@ -32,7 +57,8 @@ way, records of 10 and 50 fields, and a small `variant` reply.
 - A decode case sends the bytes of `didc encode`, and checks the hash of what
   the canister decoded.
 - An encode case has `didc encode` the same value, and checks that the
-  canister's bytes are the same, byte for byte.
+  canister's bytes are the same, byte for byte. A reply case checks the
+  reply's bytes the same way.
 - Every case compares its instructions with `test/baseline.json`, within
   `TOLERANCE` (10%):
   - more than 10% above its baseline fails;

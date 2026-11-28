@@ -171,7 +171,12 @@ def didc_encode(value_text: str, types: str = "", method: str = "") -> bytes:
     cmd = ["didc", "encode", "-d", str(DID_PATH)]
     cmd += ["-t", types] if types else ["-m", method]
     out = subprocess.run(
-        cmd, input=value_text, capture_output=True, text=True, check=True
+        cmd,
+        input=value_text,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
     )
     return bytes.fromhex(out.stdout.strip())
 

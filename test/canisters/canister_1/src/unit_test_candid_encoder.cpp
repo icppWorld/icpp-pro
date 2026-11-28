@@ -942,6 +942,22 @@ void test_utf8_words() {
                            std::to_string(fast) + ", reference " +
                            std::to_string(ref));
       }
+  // After a character and a lone ASCII byte, as a space between the words of
+  // a non-Latin script, which takes a path of its own
+  for (const Case &c : cases)
+    for (size_t before = 0; before <= 16; ++before) {
+      std::vector<uint8_t> s(before, 'a');
+      s.insert(s.end(), {0xd0, 0xbf, ' '}); // U+043F, then a space
+      s.insert(s.end(), c.bytes.begin(), c.bytes.end());
+      s.insert(s.end(), {0xd0, 0xbf, 'b'});
+      const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());
+      const bool ref = utf8_reference(s.data(), s.size());
+      if (fast != c.valid || ref != c.valid)
+        check(false, "utf8 words: " + hex(c.bytes) + " after a lone space, " +
+                         std::to_string(before) + " ASCII bytes in: fast " +
+                         std::to_string(fast) + ", reference " +
+                         std::to_string(ref));
+    }
   check(CandidDecoder::is_valid_utf8(nullptr, 0), "utf8 words: empty text");
 }
 

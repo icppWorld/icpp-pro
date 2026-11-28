@@ -88,16 +88,14 @@ def make_text(n: int) -> str:
 def make_text_mixed(n: int) -> str:
     """n bytes of UTF-8 as accented mail: 38 ASCII letters, then a 2-, 3- or
     4-byte character, in turn, padded with ASCII to n bytes"""
+    units = [make_text(38) + wide for wide in "\u00e9\u20ac\U0001f600"]
+    sizes = [len(unit.encode()) for unit in units]
     out: List[str] = []
     size = 0
     k = 0
-    while True:
-        wide = "\u00e9\u20ac\U0001f600"[k % 3]
-        unit = make_text(38) + wide
-        if size + len(unit.encode()) > n:
-            break
-        out.append(unit)
-        size += len(unit.encode())
+    while size + sizes[k % 3] <= n:
+        out.append(units[k % 3])
+        size += sizes[k % 3]
         k += 1
     out.append(make_text(n - size))
     return "".join(out)
@@ -241,24 +239,22 @@ def decode_blob(n: int) -> Tuple[str, Tuple[int, int]]:
     return f"({blob_text(data)})", fnv_of(data)
 
 
-def decode_text(n: int) -> Tuple[str, Tuple[int, int]]:
-    s = make_text(n)
-    return f"({text_lit(s)})", fnv_of(s.encode())
+def decode_text_of(
+    make: Callable[[int], str],
+) -> Callable[[int], Tuple[str, Tuple[int, int]]]:
+    """The decode case of a text that make(n) builds"""
+
+    def case(n: int) -> Tuple[str, Tuple[int, int]]:
+        s = make(n)
+        return f"({text_lit(s)})", fnv_of(s.encode())
+
+    return case
 
 
-def decode_text_mixed(n: int) -> Tuple[str, Tuple[int, int]]:
-    s = make_text_mixed(n)
-    return f"({text_lit(s)})", fnv_of(s.encode())
-
-
-def decode_text_cjk(n: int) -> Tuple[str, Tuple[int, int]]:
-    s = make_text_cjk(n)
-    return f"({text_lit(s)})", fnv_of(s.encode())
-
-
-def decode_text_cyrillic(n: int) -> Tuple[str, Tuple[int, int]]:
-    s = make_text_cyrillic(n)
-    return f"({text_lit(s)})", fnv_of(s.encode())
+decode_text = decode_text_of(make_text)
+decode_text_mixed = decode_text_of(make_text_mixed)
+decode_text_cjk = decode_text_of(make_text_cjk)
+decode_text_cyrillic = decode_text_of(make_text_cyrillic)
 
 
 def decode_vec_nat64(n: int) -> Tuple[str, Tuple[int, int]]:

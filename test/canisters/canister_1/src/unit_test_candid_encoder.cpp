@@ -927,12 +927,26 @@ void test_utf8_words() {
       {{0xe2, 0x82}, false},              // cut short, by ASCII or the end
       {{0xf0, 0x9f, 0x98}, false},        // cut short, by ASCII or the end
       {{0xe2, 0x82, 0xac, 0x82}, false}}; // one continuation byte too many
+  // Up to 3 words in, and deep in a long run. The ASCII around the character
+  // includes 0x00 and 0x7f, the edges of the high-bit test
+  std::vector<size_t> befores;
+  for (size_t b = 0; b <= 24; ++b)
+    befores.push_back(b);
+  for (size_t b = 64; b <= 72; ++b)
+    befores.push_back(b);
+  auto ascii = [](size_t k) {
+    static const uint8_t fill[] = {'a', 0x00, 'z', 0x7f, ' ', '~', 0x01};
+    return fill[k % sizeof(fill)];
+  };
   for (const Case &c : cases)
-    for (size_t before = 0; before <= 24; ++before)
+    for (size_t before : befores)
       for (size_t after : {size_t(0), size_t(1), size_t(9)}) {
-        std::vector<uint8_t> s(before, 'a');
+        std::vector<uint8_t> s;
+        for (size_t k = 0; k < before; ++k)
+          s.push_back(ascii(k));
         s.insert(s.end(), c.bytes.begin(), c.bytes.end());
-        s.insert(s.end(), after, 'b');
+        for (size_t k = 0; k < after; ++k)
+          s.push_back(ascii(k + 3));
         const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());
         const bool ref = utf8_reference(s.data(), s.size());
         if (fast != c.valid || ref != c.valid)
@@ -984,7 +998,8 @@ void test_utf8_differential() {
     while (s.size() < size) {
       const uint64_t r = next();
       if (r % spread != 0) {
-        s.push_back(uint8_t('a' + r % 26));
+        // Any ASCII byte, 0x00 and 0x7f included
+        s.push_back(uint8_t(r % 128));
       } else {
         const size_t p = (r >> 8) % 8;
         // Mostly valid characters, so that many strings are valid UTF-8
@@ -998,7 +1013,9 @@ void test_utf8_differential() {
             "utf8 differential: string " + std::to_string(k) + ": " + hex(s));
     valid += fast;
   }
-  // Both verdicts must be common, or the comparison says little
+  // Both verdicts must be common, or the comparison says little. With this
+  // seed, these pieces and lengths, 2,658 strings are valid: a change
+  // to any of them may need new bounds
   check(valid > 400 && valid < 3600,
         "utf8 differential: " + std::to_string(valid) +
             " of 4000 strings valid");

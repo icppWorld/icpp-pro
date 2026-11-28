@@ -85,6 +85,42 @@ def make_text(n: int) -> str:
     return "".join(chr(ord("a") + j % 26) for j in range(n))
 
 
+def make_text_mixed(n: int) -> str:
+    """n bytes of UTF-8 as accented mail: 38 ASCII letters, then a 2-, 3- or
+    4-byte character, in turn, padded with ASCII to n bytes"""
+    units = [make_text(38) + wide for wide in "\u00e9\u20ac\U0001f600"]
+    sizes = [len(unit.encode()) for unit in units]
+    out: List[str] = []
+    size = 0
+    k = 0
+    while size + sizes[k % 3] <= n:
+        out.append(units[k % 3])
+        size += sizes[k % 3]
+        k += 1
+    out.append(make_text(n - size))
+    return "".join(out)
+
+
+def make_text_cjk(n: int) -> str:
+    """n bytes of UTF-8: 3-byte CJK characters, padded with ASCII"""
+    return "\u4e2d" * (n // 3) + make_text(n % 3)
+
+
+def make_text_cyrillic(n: int) -> str:
+    """n bytes of UTF-8 as Russian prose: words of six 2-byte letters, each
+    followed by a space, padded with ASCII"""
+    word = "\u043f\u0440\u0438\u0432\u0435\u0442 "  # 13 bytes
+    return word * (n // 13) + make_text(n % 13)
+
+
+def make_text_cyrillic_prose(n: int) -> str:
+    """n bytes of UTF-8 as Russian prose with punctuation: words of 2-byte
+    letters, separated by a space, ", " or ". ", padded with ASCII"""
+    unit = "\u043f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440. \u0434\u0430 "
+    size = len(unit.encode())
+    return unit * (n // size) + make_text(n % size)
+
+
 def nat64_at(j: int) -> int:
     return (j * 0x9E3779B97F4A7C15) & MASK64
 
@@ -141,7 +177,12 @@ def didc_encode(value_text: str, types: str = "", method: str = "") -> bytes:
     cmd = ["didc", "encode", "-d", str(DID_PATH)]
     cmd += ["-t", types] if types else ["-m", method]
     out = subprocess.run(
-        cmd, input=value_text, capture_output=True, text=True, check=True
+        cmd,
+        input=value_text,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
     )
     return bytes.fromhex(out.stdout.strip())
 
@@ -206,9 +247,23 @@ def decode_blob(n: int) -> Tuple[str, Tuple[int, int]]:
     return f"({blob_text(data)})", fnv_of(data)
 
 
-def decode_text(n: int) -> Tuple[str, Tuple[int, int]]:
-    s = make_text(n)
-    return f"({text_lit(s)})", fnv_of(s.encode())
+def decode_text_of(
+    make: Callable[[int], str],
+) -> Callable[[int], Tuple[str, Tuple[int, int]]]:
+    """The decode case of a text that make(n) builds"""
+
+    def case(n: int) -> Tuple[str, Tuple[int, int]]:
+        s = make(n)
+        return f"({text_lit(s)})", fnv_of(s.encode())
+
+    return case
+
+
+decode_text = decode_text_of(make_text)
+decode_text_mixed = decode_text_of(make_text_mixed)
+decode_text_cjk = decode_text_of(make_text_cjk)
+decode_text_cyrillic = decode_text_of(make_text_cyrillic)
+decode_text_cyrillic_prose = decode_text_of(make_text_cyrillic_prose)
 
 
 def decode_vec_nat64(n: int) -> Tuple[str, Tuple[int, int]]:
@@ -310,6 +365,15 @@ DECODE_CASES: List[
     ("text 1 KB", "decode_text", decode_text, 1_000),
     ("text 100 KB", "decode_text", decode_text, 100_000),
     ("text 1.9 MB", "decode_text", decode_text, 1_900_000),
+    ("text mixed 1.9 MB", "decode_text", decode_text_mixed, 1_900_000),
+    ("text cjk 1.9 MB", "decode_text", decode_text_cjk, 1_900_000),
+    ("text cyrillic 1.9 MB", "decode_text", decode_text_cyrillic, 1_900_000),
+    (
+        "text cyrillic prose 1.9 MB",
+        "decode_text",
+        decode_text_cyrillic_prose,
+        1_900_000,
+    ),
     ("vec nat64 1 KB", "decode_vec_nat64", decode_vec_nat64, 125),
     ("vec nat64 100 KB", "decode_vec_nat64", decode_vec_nat64, 12_500),
     ("vec nat64 1.9 MB", "decode_vec_nat64", decode_vec_nat64, 237_500),

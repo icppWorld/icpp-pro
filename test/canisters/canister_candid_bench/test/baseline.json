@@ -27,13 +27,25 @@
     "instructions": 1539268
   },
   "decode text 1 KB": {
-    "instructions": 445713
+    "instructions": 428789
   },
   "decode text 1.9 MB": {
-    "instructions": 57203004
+    "instructions": 25138213
   },
   "decode text 100 KB": {
-    "instructions": 3403004
+    "instructions": 1713213
+  },
+  "decode text cjk 1.9 MB": {
+    "instructions": 99000546
+  },
+  "decode text cyrillic 1.9 MB": {
+    "instructions": 107330925
+  },
+  "decode text cyrillic prose 1.9 MB": {
+    "instructions": 106602632
+  },
+  "decode text mixed 1.9 MB": {
+    "instructions": 33473736
   },
   "decode vec nat64 1 KB": {
     "instructions": 433499

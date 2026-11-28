@@ -855,6 +855,178 @@ void test_encode_in_place() {
         "encode in place: rows with a column without a value");
 }
 
+// The UTF-8 check as it was, a byte at a time: the reference that
+// CandidDecoder::is_valid_utf8, which checks ASCII 8 bytes at a time, is
+// tested against. Kept here, apart from the library, so a change there can't
+// change the reference too
+bool utf8_reference(const uint8_t *s, size_t n) {
+  size_t i = 0;
+  while (i < n) {
+    uint8_t c = s[i];
+    if (c < 0x80) {
+      ++i;
+      continue;
+    }
+    size_t len;
+    uint32_t cp;
+    if (c >= 0xc2 && c <= 0xdf) {
+      len = 2;
+      cp = c & 0x1f;
+    } else if (c >= 0xe0 && c <= 0xef) {
+      len = 3;
+      cp = c & 0x0f;
+    } else if (c >= 0xf0 && c <= 0xf4) {
+      len = 4;
+      cp = c & 0x07;
+    } else {
+      return false;
+    }
+    if (n - i < len) return false;
+    for (size_t k = 1; k < len; ++k) {
+      uint8_t cc = s[i + k];
+      if ((cc & 0xc0) != 0x80) return false;
+      cp = (cp << 6) | (cc & 0x3f);
+    }
+    if ((len == 3 && cp < 0x800) || (len == 4 && cp < 0x10000) ||
+        (cp >= 0xd800 && cp <= 0xdfff) || cp > 0x10ffff)
+      return false;
+    i += len;
+  }
+  return true;
+}
+
+// The verdicts of the check and of the reference on s must both be `valid`
+void check_utf8(const std::vector<uint8_t> &s, bool valid,
+                const std::string &where) {
+  const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());
+  const bool ref = utf8_reference(s.data(), s.size());
+  if (fast != valid || ref != valid)
+    check(false, "utf8 " + where + ": " + hex(s) + ": fast " +
+                     std::to_string(fast) + ", reference " +
+                     std::to_string(ref) + ", expected " +
+                     std::to_string(valid));
+}
+
+// Each character, valid or not, is placed at every offset of an ASCII run, so
+// it falls before, across and after each 8-byte word: the verdict must be the
+// expected one, and the reference's
+void test_utf8_words() {
+  struct Case {
+    std::vector<uint8_t> bytes;
+    bool valid;
+  };
+  const std::vector<Case> cases{
+      {{0xc2, 0x80}, true},               // U+0080, the first of 2 bytes
+      {{0xc3, 0xa9}, true},               // U+00E9
+      {{0xdf, 0xbf}, true},               // U+07FF, the last of 2 bytes
+      {{0xe0, 0xa0, 0x80}, true},         // U+0800, the first of 3 bytes
+      {{0xe2, 0x82, 0xac}, true},         // U+20AC
+      {{0xed, 0x9f, 0xbf}, true},         // U+D7FF, just below the surrogates
+      {{0xee, 0x80, 0x80}, true},         // U+E000, just above them
+      {{0xf0, 0x90, 0x80, 0x80}, true},   // U+10000, the first of 4 bytes
+      {{0xf0, 0x9f, 0x98, 0x80}, true},   // U+1F600
+      {{0xf4, 0x8f, 0xbf, 0xbf}, true},   // U+10FFFF
+      {{0x80}, false},                    // a stray continuation byte
+      {{0xc0, 0x80}, false},              // overlong
+      {{0xc1, 0xbf}, false},              // overlong
+      {{0xe0, 0x9f, 0xbf}, false},        // overlong
+      {{0xf0, 0x8f, 0xbf, 0xbf}, false},  // overlong
+      {{0xed, 0xa0, 0x80}, false},        // a surrogate
+      {{0xed, 0xbf, 0xbf}, false},        // a surrogate
+      {{0xf4, 0x90, 0x80, 0x80}, false},  // above U+10FFFF
+      {{0xf5, 0x80, 0x80, 0x80}, false},  // above U+10FFFF
+      {{0xff}, false},                    // never in UTF-8
+      {{0xe2, 0x82}, false},              // cut short, by ASCII or the end
+      {{0xf0, 0x9f, 0x98}, false},        // cut short, by ASCII or the end
+      {{0xe2, 0x82, 0xac, 0x82}, false}}; // one continuation byte too many
+  // Up to 3 words in, and deep in a long run. The ASCII around the character
+  // includes 0x00 and 0x7f, the edges of the high-bit test
+  std::vector<size_t> befores;
+  for (size_t b = 0; b <= 24; ++b)
+    befores.push_back(b);
+  for (size_t b = 64; b <= 72; ++b)
+    befores.push_back(b);
+  auto ascii = [](size_t k) {
+    static const uint8_t fill[] = {'a', 0x00, 'z', 0x7f, ' ', '~', 0x01};
+    return fill[k % sizeof(fill)];
+  };
+  for (const Case &c : cases)
+    for (size_t before : befores)
+      for (size_t after : {size_t(0), size_t(1), size_t(9)}) {
+        std::vector<uint8_t> s;
+        for (size_t k = 0; k < before; ++k)
+          s.push_back(ascii(k));
+        s.insert(s.end(), c.bytes.begin(), c.bytes.end());
+        for (size_t k = 0; k < after; ++k)
+          s.push_back(ascii(k + 3));
+        check_utf8(s, c.valid, "words");
+      }
+  // After a character and one or two ASCII bytes, as a space or ", " between
+  // the words of a non-Latin script: one takes a path of its own, two are the
+  // shortest run that goes out of line
+  for (const Case &c : cases)
+    for (size_t before = 0; before <= 16; ++before)
+      for (size_t spaces : {size_t(1), size_t(2)}) {
+        std::vector<uint8_t> s;
+        for (size_t k = 0; k < before; ++k)
+          s.push_back(ascii(k));
+        s.insert(s.end(), {0xd0, 0xbf}); // U+043F
+        s.insert(s.end(), spaces, ' ');
+        s.insert(s.end(), c.bytes.begin(), c.bytes.end());
+        s.insert(s.end(), {0xd0, 0xbf, 'b'});
+        check_utf8(s, c.valid, "words after spaces");
+      }
+  check(CandidDecoder::is_valid_utf8(nullptr, 0), "utf8 words: empty text");
+}
+
+// Random byte strings, runs of ASCII of every length with other bytes in
+// between: the check and the reference must agree on every one
+void test_utf8_differential() {
+  uint64_t x = 0x9e3779b97f4a7c15ULL; // xorshift64, a fixed seed
+  auto next = [&x]() {
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    return x;
+  };
+  // 3 valid characters, then bytes that are not, cut-short characters too
+  static const uint8_t pieces[][4] = {
+      {0xc3, 0xa9}, {0xe2, 0x82, 0xac}, {0xf0, 0x9f, 0x98, 0x80}, {0x80},
+      {0xc0},       {0xed, 0xa0, 0x80}, {0xf4, 0x90, 0x80, 0x80}, {0xff},
+      {0xe2, 0x82}, {0xf0, 0x9f, 0x98}};
+  static const size_t piece_sizes[] = {2, 3, 4, 1, 1, 3, 4, 1, 2, 3};
+  size_t valid = 0;
+  for (int k = 0; k < 4000; ++k) {
+    std::vector<uint8_t> s;
+    // Strings with short runs of ASCII, and 1 in 8 longer, with long runs
+    const bool long_runs = next() % 8 == 0;
+    const size_t size = next() % (long_runs ? 1000 : 300);
+    const uint64_t spread = 2 + next() % (long_runs ? 200 : 30);
+    while (s.size() < size) {
+      const uint64_t r = next();
+      if (r % spread != 0) {
+        // Any ASCII byte, 0x00 and 0x7f included, from bits of r that the
+        // test above does not use
+        s.push_back(uint8_t((r >> 32) % 128));
+      } else {
+        const size_t p = (r >> 8) % 10;
+        // Mostly valid characters, so that many strings are valid UTF-8
+        const size_t q = (r >> 16) % 16 < 15 ? p % 3 : p;
+        s.insert(s.end(), pieces[q], pieces[q] + piece_sizes[q]);
+      }
+    }
+    const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());
+    if (fast != utf8_reference(s.data(), s.size()))
+      check(false,
+            "utf8 differential: string " + std::to_string(k) + ": " + hex(s));
+    valid += fast;
+  }
+  // Both verdicts must be common, or the comparison says little
+  check(valid > 1200 && valid < 3600,
+        "utf8 differential: " + std::to_string(valid) +
+            " of 4000 strings valid");
+}
+
 } // namespace
 
 int unit_test_candid_encoder() {
@@ -865,5 +1037,7 @@ int unit_test_candid_encoder() {
   test_candid_type_value();
   test_record_room();
   test_encode_in_place();
+  test_utf8_words();
+  test_utf8_differential();
   return 0;
 }

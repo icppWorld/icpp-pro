@@ -747,6 +747,114 @@ void test_record_room() {
         "wide record: all 100 fields");
 }
 
+// CandidSerialize writes each value's encoding straight into the message
+// (append_M_to), where the value has not built it yet. The message must be what
+// the independent CandidEncoder writes, and get_M() must still give each value
+// afterwards, also of a value an opt vec holds by a copy of its base
+void test_encode_in_place() {
+  CandidTypeGraph g;
+  int t_text = prim(CandidKind::Text);
+  int t_bytes = g.vec(prim(CandidKind::Nat8));
+  int t_blobs = g.vec(t_bytes);
+  int t_record = g.record({{h("a"), t_text}, {h("b"), t_bytes}});
+  int t_variant = g.variant({{h("ok"), t_record}});
+  int t_rows = g.vec(g.record({{h("a"), t_text}}));
+  int t_opt_blobs = g.opt(t_blobs);
+  std::vector<int> types{t_text,    t_bytes, t_blobs,    t_record,
+                         t_variant, t_rows,  t_opt_blobs};
+
+  auto record = [](std::string a, std::vector<uint8_t> b) {
+    CandidTypeRecord r;
+    r.append("a", CandidTypeText{std::move(a)});
+    r.append("b", CandidTypeVecNat8{std::move(b)});
+    return r;
+  };
+  auto row = [](std::string a) {
+    CandidTypeRecord r;
+    r.append("a", CandidTypeText{std::move(a)});
+    return r;
+  };
+  std::vector<CandidType> args{
+      CandidTypeText{std::string("h\xc3\xa9llo")},
+      CandidTypeVecNat8{std::vector<uint8_t>{1, 2}},
+      CandidTypeVecBlob{std::vector<std::vector<uint8_t>>{{3}, {}}},
+      record("a", {4}),
+      CandidTypeVariant{"ok", record("b", {})},
+      CandidTypeVecOf{row(""), {row("x"), row("y")}},
+      CandidTypeOptVec{
+          CandidTypeVecBlob{std::vector<std::vector<uint8_t>>{{5}}}}};
+  CandidArgs A;
+  for (const CandidType &arg : args)
+    A.append(arg);
+
+  std::vector<CandidValue> values;
+  std::string err;
+  check(CandidTextValue::parse(
+            "(\"h\xc3\xa9llo\", vec {1; 2}, vec {vec {3}; vec {}}, "
+            "record {a = \"a\"; b = vec {4}}, "
+            "variant {ok = record {a = \"b\"; b = vec {}}}, "
+            "vec {record {a = \"x\"}; record {a = \"y\"}}, "
+            "opt vec {vec {5}})",
+            g, types, values, err),
+        "encode in place: the value parses: " + err);
+  std::vector<uint8_t> expected, header;
+  check(CandidEncoder::encode(g, types, values, expected, err),
+        "encode in place: CandidEncoder encodes: " + err);
+  check(CandidEncoder::encode_header(g, types, header, err),
+        "encode in place: the header encodes: " + err);
+
+  CandidSerialize S(A);
+  check(S.get_B().vec_uint8_t() == expected,
+        "encode in place: CandidSerialize writes what CandidEncoder writes");
+
+  VecBytes values_M;
+  for (const auto &p_arg : A.m_args_ptrs)
+    values_M.append(p_arg->get_M());
+  check(values_M.vec_uint8_t() ==
+            std::vector<uint8_t>(expected.begin() + header.size(),
+                                 expected.end()),
+        "encode in place: get_M() gives each value after the message");
+
+  // An opt vec made from a base reference to a value encoded lazily: its
+  // copy of the base must hold the encoding, also from this constructor
+  CandidTypeVecNat8 bytes{std::vector<uint8_t>{6, 7}};
+  CandidTypeOptVec opt(static_cast<const CandidTypeRoot &>(bytes));
+  VecBytes opt_M;
+  opt_M.append_bytes(std::vector<uint8_t>{1, 2, 6, 7}.data(), 4);
+  check(opt.get_M().vec_uint8_t() == opt_M.vec_uint8_t(),
+        "encode in place: an opt vec from a base reference");
+
+  // A value nested in a record that has none, written in place: append_M_to
+  // says so, as has_M() does, and CandidSerialize traps on it
+  CandidTypeRecord missing;
+  missing.append("a", CandidTypeText{std::string("x")});
+  missing.append("b", CandidTypeValue{g, t_text});
+  VecBytes out;
+  check(!missing.append_M_to(out) && !missing.has_M(),
+        "encode in place: a missing nested value is reported");
+
+  // A vec of records without rows: empty columns encode as an empty vec, and a
+  // column without a value is reported, as before
+  CandidTypeRecord empty_columns;
+  empty_columns.append("a", CandidTypeVecText{std::vector<std::string>{}});
+  CandidTypeVecRecord no_rows{empty_columns};
+  check(no_rows.has_M() &&
+            no_rows.get_M().vec_uint8_t() == std::vector<uint8_t>{0},
+        "encode in place: a vec of records without rows");
+  CandidTypeRecord missing_column;
+  missing_column.append("a", CandidTypeValue{g, g.vec(t_text)});
+  CandidTypeVecRecord no_value{missing_column};
+  check(!no_value.has_M(),
+        "encode in place: a vec of records with a column without a value");
+  CandidTypeRecord rows_missing_column;
+  rows_missing_column.append(
+      "a", CandidTypeVecText{std::vector<std::string>{"x", "y"}});
+  rows_missing_column.append("b", CandidTypeValue{g, g.vec(t_text)});
+  CandidTypeVecRecord rows_no_value{rows_missing_column};
+  check(!rows_no_value.has_M(),
+        "encode in place: rows with a column without a value");
+}
+
 } // namespace
 
 int unit_test_candid_encoder() {
@@ -756,5 +864,6 @@ int unit_test_candid_encoder() {
   test_value_checks();
   test_candid_type_value();
   test_record_room();
+  test_encode_in_place();
   return 0;
 }

@@ -1,116 +1,116 @@
 {
   "decode blob 1 KB": {
-    "instructions": 433655
+    "instructions": 432848
   },
   "decode blob 1.9 MB": {
-    "instructions": 21109936
+    "instructions": 21109129
   },
   "decode blob 100 KB": {
-    "instructions": 1509936
+    "instructions": 1509129
   },
   "decode mail_send 1 x 1 MB": {
-    "instructions": 13741334
+    "instructions": 13735904
   },
   "decode mail_send 3 x 600 KB": {
-    "instructions": 21305063
+    "instructions": 21295576
   },
   "decode mail_send no attachments": {
-    "instructions": 556857
+    "instructions": 552317
   },
   "decode smtp_request body 1 KB": {
-    "instructions": 746336
+    "instructions": 741501
   },
   "decode smtp_request body 1.9 MB": {
-    "instructions": 15303240
+    "instructions": 15298751
   },
   "decode smtp_request body 100 KB": {
-    "instructions": 1543240
+    "instructions": 1539268
   },
   "decode text 1 KB": {
-    "instructions": 446533
+    "instructions": 445713
   },
   "decode text 1.9 MB": {
-    "instructions": 57203824
+    "instructions": 57203004
   },
   "decode text 100 KB": {
-    "instructions": 3403824
+    "instructions": 3403004
   },
   "decode vec nat64 1 KB": {
-    "instructions": 433534
+    "instructions": 433499
   },
   "decode vec nat64 1.9 MB": {
-    "instructions": 21109873
+    "instructions": 21109838
   },
   "decode vec nat64 100 KB": {
-    "instructions": 1509815
+    "instructions": 1509780
   },
   "decode vec record10 x 10": {
-    "instructions": 1174261
+    "instructions": 1130906
   },
   "decode vec record10 x 1000": {
-    "instructions": 59309866
+    "instructions": 56359768
   },
   "decode vec record10 x 10000": {
-    "instructions": 591785635
+    "instructions": 556481618
   },
   "encode blob 1 KB": {
-    "instructions": 105514
+    "instructions": 104010
   },
   "encode blob 1.9 MB": {
-    "instructions": 12684102
+    "instructions": 8463056
   },
   "encode blob 100 KB": {
-    "instructions": 644102
+    "instructions": 463056
   },
   "encode mail_export_chunk 1.9 MB": {
-    "instructions": 17016320
+    "instructions": 8574102
   },
   "encode mail_get raw 1.9 MB": {
-    "instructions": 21463689
+    "instructions": 13004239
   },
   "encode mail_get raw 100 KB": {
-    "instructions": 1503655
+    "instructions": 964229
   },
   "encode mail_list 50": {
-    "instructions": 3824713
+    "instructions": 3314823
   },
   "encode mail_list 500": {
-    "instructions": 37038198
+    "instructions": 31327688
   },
   "encode record 10 fields": {
-    "instructions": 154785
+    "instructions": 153179
   },
   "encode record 50 fields": {
-    "instructions": 304286
+    "instructions": 300252
   },
   "encode small reply": {
-    "instructions": 55110
+    "instructions": 51526
   },
   "encode text 1 KB": {
-    "instructions": 90983
+    "instructions": 89330
   },
   "encode text 1.9 MB": {
-    "instructions": 12669580
+    "instructions": 8448410
   },
   "encode text 100 KB": {
-    "instructions": 629580
+    "instructions": 448410
   },
   "encode vec nat64 1 KB": {
-    "instructions": 105372
+    "instructions": 105343
   },
   "encode vec nat64 1.9 MB": {
-    "instructions": 12684013
+    "instructions": 12683984
   },
   "encode vec nat64 100 KB": {
-    "instructions": 643973
+    "instructions": 643944
   },
   "encode vec record10 x 10": {
-    "instructions": 611314
+    "instructions": 537960
   },
   "encode vec record10 x 1000": {
-    "instructions": 48562200
+    "instructions": 41112205
   },
   "encode vec record10 x 10000": {
-    "instructions": 487976677
+    "instructions": 412424209
   }
 }

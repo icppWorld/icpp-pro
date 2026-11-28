@@ -27,13 +27,19 @@
     "instructions": 1539268
   },
   "decode text 1 KB": {
-    "instructions": 445713
+    "instructions": 427057
   },
   "decode text 1.9 MB": {
-    "instructions": 57203004
+    "instructions": 21696803
   },
   "decode text 100 KB": {
-    "instructions": 3403004
+    "instructions": 1534303
+  },
+  "decode text cjk 1.9 MB": {
+    "instructions": 95836206
+  },
+  "decode text mixed 1.9 MB": {
+    "instructions": 35375981
   },
   "decode vec nat64 1 KB": {
     "instructions": 433499

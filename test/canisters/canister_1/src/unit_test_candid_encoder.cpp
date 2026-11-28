@@ -855,6 +855,98 @@ void test_encode_in_place() {
         "encode in place: rows with a column without a value");
 }
 
+// is_valid_utf8 skips runs of ASCII in blocks: 16 bytes with wasm SIMD, 8
+// otherwise. Each character, valid or not, is placed at every offset of an
+// ASCII run, so it falls before, across and after each block edge, and each
+// verdict must be the scalar reference's, and the expected one
+void test_utf8_blocks() {
+  struct Case {
+    std::vector<uint8_t> bytes;
+    bool valid;
+  };
+  const std::vector<Case> cases{
+      {{0xc3, 0xa9}, true},               // U+00E9
+      {{0xe2, 0x82, 0xac}, true},         // U+20AC
+      {{0xf0, 0x9f, 0x98, 0x80}, true},   // U+1F600
+      {{0xf4, 0x8f, 0xbf, 0xbf}, true},   // U+10FFFF
+      {{0x80}, false},                    // a stray continuation byte
+      {{0xc0, 0x80}, false},              // overlong
+      {{0xe0, 0x80, 0x80}, false},        // overlong
+      {{0xed, 0xa0, 0x80}, false},        // a surrogate
+      {{0xf4, 0x90, 0x80, 0x80}, false},  // above U+10FFFF
+      {{0xff}, false},                    // never in UTF-8
+      {{0xe2, 0x82}, false},              // cut short by ASCII
+      {{0xe2, 0x82, 0xac, 0x82}, false}}; // one continuation too many
+  for (const Case &c : cases)
+    for (size_t before = 0; before <= 40; ++before)
+      for (size_t after : {size_t(0), size_t(1), size_t(17)}) {
+        std::vector<uint8_t> s(before, 'a');
+        s.insert(s.end(), c.bytes.begin(), c.bytes.end());
+        s.insert(s.end(), after, 'b');
+        const std::string what = "utf8 blocks: case " + hex(c.bytes) +
+                                 " after " + std::to_string(before) +
+                                 " ASCII bytes, before " +
+                                 std::to_string(after);
+        check(CandidDecoder::is_valid_utf8(s.data(), s.size()) == c.valid,
+              what);
+        check(CandidDecoder::is_valid_utf8_scalar(s.data(), s.size()) ==
+                  c.valid,
+              what + " (scalar)");
+      }
+  // A character cut short by the end of the text
+  for (size_t before = 0; before <= 40; ++before)
+    for (const std::vector<uint8_t> &cut :
+         {std::vector<uint8_t>{0xc3}, std::vector<uint8_t>{0xe2, 0x82},
+          std::vector<uint8_t>{0xf0, 0x9f, 0x98}}) {
+      std::vector<uint8_t> s(before, 'a');
+      s.insert(s.end(), cut.begin(), cut.end());
+      check(!CandidDecoder::is_valid_utf8(s.data(), s.size()),
+            "utf8 blocks: " + hex(cut) + " cut short at the end, after " +
+                std::to_string(before) + " ASCII bytes");
+    }
+  check(CandidDecoder::is_valid_utf8(nullptr, 0), "utf8 blocks: empty text");
+}
+
+// Random byte strings, mostly runs of ASCII with sparse other bytes: the fast
+// check and the scalar reference must agree on every one
+void test_utf8_differential() {
+  uint64_t x = 0x9e3779b97f4a7c15ULL; // xorshift64, a fixed seed
+  auto next = [&x]() {
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    return x;
+  };
+  static const uint8_t pieces[][4] = {
+      {0xc3, 0xa9}, {0xe2, 0x82, 0xac}, {0xf0, 0x9f, 0x98, 0x80}, {0x80},
+      {0xc0},       {0xed, 0xa0, 0x80}, {0xf4, 0x90, 0x80, 0x80}, {0xff}};
+  static const size_t piece_sizes[] = {2, 3, 4, 1, 1, 3, 4, 1};
+  size_t valid = 0;
+  for (int k = 0; k < 4000; ++k) {
+    std::vector<uint8_t> s;
+    const size_t size = next() % 300;
+    while (s.size() < size) {
+      const uint64_t r = next();
+      if (r % 23 != 0) {
+        s.push_back(uint8_t('a' + r % 26));
+      } else {
+        const size_t p = (r >> 8) % 8;
+        // Mostly valid characters, so that many strings are valid UTF-8
+        const size_t q = (r >> 16) % 8 < 6 ? p % 3 : p;
+        s.insert(s.end(), pieces[q], pieces[q] + piece_sizes[q]);
+      }
+    }
+    const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());
+    check(fast == CandidDecoder::is_valid_utf8_scalar(s.data(), s.size()),
+          "utf8 differential: string " + std::to_string(k) + ": " + hex(s));
+    valid += fast;
+  }
+  // Both verdicts must be common, or the comparison says little
+  check(valid > 400 && valid < 3600,
+        "utf8 differential: " + std::to_string(valid) +
+            " of 4000 strings valid");
+}
+
 } // namespace
 
 int unit_test_candid_encoder() {
@@ -865,5 +957,7 @@ int unit_test_candid_encoder() {
   test_candid_type_value();
   test_record_room();
   test_encode_in_place();
+  test_utf8_blocks();
+  test_utf8_differential();
   return 0;
 }

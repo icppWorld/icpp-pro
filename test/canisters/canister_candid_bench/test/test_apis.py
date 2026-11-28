@@ -85,6 +85,29 @@ def make_text(n: int) -> str:
     return "".join(chr(ord("a") + j % 26) for j in range(n))
 
 
+def make_text_mixed(n: int) -> str:
+    """n bytes of UTF-8 as accented mail: 38 ASCII letters, then a 2-, 3- or
+    4-byte character, in turn, padded with ASCII to n bytes"""
+    out: List[str] = []
+    size = 0
+    k = 0
+    while True:
+        wide = "\u00e9\u20ac\U0001f600"[k % 3]
+        unit = make_text(38) + wide
+        if size + len(unit.encode()) > n:
+            break
+        out.append(unit)
+        size += len(unit.encode())
+        k += 1
+    out.append(make_text(n - size))
+    return "".join(out)
+
+
+def make_text_cjk(n: int) -> str:
+    """n bytes of UTF-8: 3-byte CJK characters, padded with ASCII"""
+    return "\u4e2d" * (n // 3) + make_text(n % 3)
+
+
 def nat64_at(j: int) -> int:
     return (j * 0x9E3779B97F4A7C15) & MASK64
 
@@ -211,6 +234,16 @@ def decode_text(n: int) -> Tuple[str, Tuple[int, int]]:
     return f"({text_lit(s)})", fnv_of(s.encode())
 
 
+def decode_text_mixed(n: int) -> Tuple[str, Tuple[int, int]]:
+    s = make_text_mixed(n)
+    return f"({text_lit(s)})", fnv_of(s.encode())
+
+
+def decode_text_cjk(n: int) -> Tuple[str, Tuple[int, int]]:
+    s = make_text_cjk(n)
+    return f"({text_lit(s)})", fnv_of(s.encode())
+
+
 def decode_vec_nat64(n: int) -> Tuple[str, Tuple[int, int]]:
     values = [nat64_at(j) for j in range(n)]
     f = Fnv1a()
@@ -310,6 +343,8 @@ DECODE_CASES: List[
     ("text 1 KB", "decode_text", decode_text, 1_000),
     ("text 100 KB", "decode_text", decode_text, 100_000),
     ("text 1.9 MB", "decode_text", decode_text, 1_900_000),
+    ("text mixed 1.9 MB", "decode_text", decode_text_mixed, 1_900_000),
+    ("text cjk 1.9 MB", "decode_text", decode_text_cjk, 1_900_000),
     ("vec nat64 1 KB", "decode_vec_nat64", decode_vec_nat64, 125),
     ("vec nat64 100 KB", "decode_vec_nat64", decode_vec_nat64, 12_500),
     ("vec nat64 1.9 MB", "decode_vec_nat64", decode_vec_nat64, 237_500),

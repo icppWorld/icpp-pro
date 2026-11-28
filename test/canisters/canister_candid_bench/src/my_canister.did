@@ -1,4 +1,4 @@
-// Candid performance benchmarks: instructions per decode and per encode.
+// Candid performance benchmarks: instructions per decode, encode and reply.
 //
 // A decode method counts the instructions of the whole message up to the end
 // of decoding its argument, so the copy of the argument into IC_API is part
@@ -12,6 +12,10 @@
 // - fnv1a:        the 64-bit FNV-1a hash of those bytes, so a test can check
 //                 that decoding read the right values and that the encoded
 //                 bytes did not change.
+//
+// A reply method instead replies with its value itself, through
+// IC_API::to_wire, and keeps the instructions of the building and the reply
+// for last_reply_instructions.
 
 type Result = record { instructions : nat64; size : nat64; fnv1a : nat64 };
 
@@ -86,4 +90,13 @@ service : {
     "encode_vec_record10" : (nat64) -> (Result) query;
     "encode_record" : (nat64) -> (Result) query;
     "encode_small" : (nat64) -> (Result) query;
+
+    // Replying with a value built from n, through IC_API::to_wire. Updates, so
+    // that last_reply_instructions can give the instructions of the reply
+    "reply_mail_get" : (nat64) -> (FullMessage);
+    "reply_mail_export_chunk" : (nat64) -> (ExportChunk);
+    "reply_blob" : (nat64) -> (blob);
+    "reply_text" : (nat64) -> (text);
+    "reply_vec_nat64" : (nat64) -> (vec nat64);
+    "last_reply_instructions" : () -> (nat64) query;
 };

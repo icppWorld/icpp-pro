@@ -18,13 +18,13 @@
     "instructions": 552317
   },
   "decode smtp_request body 1 KB": {
-    "instructions": 741501
+    "instructions": 745844
   },
   "decode smtp_request body 1.9 MB": {
-    "instructions": 15298751
+    "instructions": 15303094
   },
   "decode smtp_request body 100 KB": {
-    "instructions": 1539268
+    "instructions": 1543611
   },
   "decode text 1 KB": {
     "instructions": 445713
@@ -66,10 +66,10 @@
     "instructions": 8574102
   },
   "encode mail_get raw 1.9 MB": {
-    "instructions": 13004239
+    "instructions": 13004241
   },
   "encode mail_get raw 100 KB": {
-    "instructions": 964229
+    "instructions": 964231
   },
   "encode mail_list 50": {
     "instructions": 3314823
@@ -96,13 +96,13 @@
     "instructions": 448410
   },
   "encode vec nat64 1 KB": {
-    "instructions": 105343
+    "instructions": 105439
   },
   "encode vec nat64 1.9 MB": {
-    "instructions": 12683984
+    "instructions": 12684080
   },
   "encode vec nat64 100 KB": {
-    "instructions": 643944
+    "instructions": 644040
   },
   "encode vec record10 x 10": {
     "instructions": 537960
@@ -112,5 +112,32 @@
   },
   "encode vec record10 x 10000": {
     "instructions": 412424209
+  },
+  "reply blob 1 KB": {
+    "instructions": 235949
+  },
+  "reply blob 1.9 MB": {
+    "instructions": 108103924
+  },
+  "reply blob 100 KB": {
+    "instructions": 5703924
+  },
+  "reply mail_export_chunk 1.9 MB": {
+    "instructions": 108300362
+  },
+  "reply mail_get raw 1.9 MB": {
+    "instructions": 115090783
+  },
+  "reply text 1 KB": {
+    "instructions": 222339
+  },
+  "reply text 1.9 MB": {
+    "instructions": 108090438
+  },
+  "reply text 100 KB": {
+    "instructions": 5690438
+  },
+  "reply vec nat64 1.9 MB": {
+    "instructions": 114646023
   }
 }

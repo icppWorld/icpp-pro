@@ -1,4 +1,4 @@
-"""Candid performance benchmarks: instructions per decode and per encode
+"""Candid performance benchmarks: instructions per decode, encode and reply
 
 First deploy the canister, then run:
 
@@ -347,6 +347,25 @@ ENCODE_CASES: List[Tuple[str, str, Callable[[int], Tuple[int, int]], int]] = [
     ("small reply", "encode_small", encode_small, 7),
 ]
 
+# Reply cases: the same values as the encode cases, replied through
+# IC_API::to_wire, with the IC's charges for taking the reply in
+REPLY_CASES: List[Tuple[str, str, Callable[[int], Tuple[int, int]], int]] = [
+    ("mail_get raw 1.9 MB", "reply_mail_get", encode_mail_get, 1_900_000),
+    (
+        "mail_export_chunk 1.9 MB",
+        "reply_mail_export_chunk",
+        encode_mail_export_chunk,
+        1_900_000,
+    ),
+    ("blob 1 KB", "reply_blob", encode_blob, 1_000),
+    ("blob 100 KB", "reply_blob", encode_blob, 100_000),
+    ("blob 1.9 MB", "reply_blob", encode_blob, 1_900_000),
+    ("text 1 KB", "reply_text", encode_text, 1_000),
+    ("text 100 KB", "reply_text", encode_text, 100_000),
+    ("text 1.9 MB", "reply_text", encode_text, 1_900_000),
+    ("vec nat64 1.9 MB", "reply_vec_nat64", encode_vec_nat64, 237_500),
+]
+
 # ----------------------------------------------------------------------------
 # Calling, checking and recording
 
@@ -378,9 +397,11 @@ UPDATE = os.environ.get("ICPP_CANDID_BENCH_UPDATE", "")
 # cases still check what they decode and encode, but not their instructions.
 COUNTS_DIFFER = platform.system() == "Darwin" and platform.machine() == "arm64"
 BASELINE = load_baseline()
-ALL_CASES = {f"decode {c[0]}" for c in DECODE_CASES} | {
-    f"encode {c[0]}" for c in ENCODE_CASES
-}
+ALL_CASES = (
+    {f"decode {c[0]}" for c in DECODE_CASES}
+    | {f"encode {c[0]}" for c in ENCODE_CASES}
+    | {f"reply {c[0]}" for c in REPLY_CASES}
+)
 
 
 def write_baseline() -> None:
@@ -487,3 +508,39 @@ def test__encode(
         n
     ), f"'{method}' encoded other bytes than didc"
     check_baseline(f"encode {case}", result)
+
+
+@pytest.mark.parametrize(
+    "case, method, builder, n", REPLY_CASES, ids=[c[0] for c in REPLY_CASES]
+)
+def test__reply(
+    case: str,
+    method: str,
+    builder: Callable[[int], Tuple[int, int]],
+    n: int,
+    network: str,
+) -> None:
+    response = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method=method,
+        canister_argument=f"({n} : nat64)",
+        canister_output="raw",
+        network=network,
+    )
+    # The reply must be didc's bytes, byte for byte
+    assert fnv_of(bytes.fromhex(response.strip())) == builder(
+        n
+    ), f"'{method}' replied other bytes than didc"
+    count = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="last_reply_instructions",
+        network=network,
+    )
+    m = re.search(r"\(([0-9_]+)", count)
+    assert m, f"no count in the reply: {count}"
+    used = int(m.group(1).replace("_", ""))
+    # The size and hash are of the reply, as for an encode case
+    size, fnv = builder(n)
+    check_baseline(f"reply {case}", {"instructions": used, "size": size, "fnv1a": fnv})

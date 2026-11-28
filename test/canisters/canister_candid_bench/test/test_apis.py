@@ -108,6 +108,13 @@ def make_text_cjk(n: int) -> str:
     return "\u4e2d" * (n // 3) + make_text(n % 3)
 
 
+def make_text_cyrillic(n: int) -> str:
+    """n bytes of UTF-8 as Russian prose: words of six 2-byte letters, each
+    followed by a space, padded with ASCII"""
+    word = "\u043f\u0440\u0438\u0432\u0435\u0442 "  # 13 bytes
+    return word * (n // 13) + make_text(n % 13)
+
+
 def nat64_at(j: int) -> int:
     return (j * 0x9E3779B97F4A7C15) & MASK64
 
@@ -244,6 +251,11 @@ def decode_text_cjk(n: int) -> Tuple[str, Tuple[int, int]]:
     return f"({text_lit(s)})", fnv_of(s.encode())
 
 
+def decode_text_cyrillic(n: int) -> Tuple[str, Tuple[int, int]]:
+    s = make_text_cyrillic(n)
+    return f"({text_lit(s)})", fnv_of(s.encode())
+
+
 def decode_vec_nat64(n: int) -> Tuple[str, Tuple[int, int]]:
     values = [nat64_at(j) for j in range(n)]
     f = Fnv1a()
@@ -345,6 +357,7 @@ DECODE_CASES: List[
     ("text 1.9 MB", "decode_text", decode_text, 1_900_000),
     ("text mixed 1.9 MB", "decode_text", decode_text_mixed, 1_900_000),
     ("text cjk 1.9 MB", "decode_text", decode_text_cjk, 1_900_000),
+    ("text cyrillic 1.9 MB", "decode_text", decode_text_cyrillic, 1_900_000),
     ("vec nat64 1 KB", "decode_vec_nat64", decode_vec_nat64, 125),
     ("vec nat64 100 KB", "decode_vec_nat64", decode_vec_nat64, 12_500),
     ("vec nat64 1.9 MB", "decode_vec_nat64", decode_vec_nat64, 237_500),

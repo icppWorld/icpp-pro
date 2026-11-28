@@ -832,6 +832,20 @@ void test_encode_in_place() {
   VecBytes out;
   check(!missing.append_M_to(out) && !missing.has_M(),
         "encode in place: a missing nested value is reported");
+
+  // A vec of records without rows: empty columns encode as an empty vec, and a
+  // column without a value is reported, as before
+  CandidTypeRecord empty_columns;
+  empty_columns.append("a", CandidTypeVecText{std::vector<std::string>{}});
+  CandidTypeVecRecord no_rows{empty_columns};
+  check(no_rows.has_M() &&
+            no_rows.get_M().vec_uint8_t() == std::vector<uint8_t>{0},
+        "encode in place: a vec of records without rows");
+  CandidTypeRecord missing_column;
+  missing_column.append("a", CandidTypeValue{g, g.vec(t_text)});
+  CandidTypeVecRecord no_value{missing_column};
+  check(!no_value.has_M(),
+        "encode in place: a vec of records with a column without a value");
 }
 
 } // namespace

@@ -529,11 +529,11 @@ def test__reply(
         network=network,
     )
     # The reply must be didc's bytes, byte for byte
-    size, fnv = builder(n)
-    assert fnv_of(bytes.fromhex(response.strip())) == (
-        size,
-        fnv,
+    expected = builder(n)
+    assert (
+        fnv_of(bytes.fromhex(response.strip())) == expected
     ), f"'{method}' replied other bytes than didc"
+    size, fnv = expected
     last = call_canister_api(
         icp_yaml_path=ICP_YAML_PATH,
         canister_name=CANISTER_NAME,

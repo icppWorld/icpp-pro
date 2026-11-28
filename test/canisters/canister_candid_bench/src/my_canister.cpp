@@ -76,31 +76,37 @@ struct LastReply {
   uint64_t instructions = 0;
 };
 LastReply g_last_reply;
-uint64_t g_last_n = 0; // the n of the case running
 
 // Replies with the value `build` returns, through IC_API::to_wire as a
 // canister does, and keeps the instructions of the building and the reply,
-// which include the IC's charges for taking the bytes in
-template <typename Build> void reply_value(IC_API &ic_api, Build build) {
+// which include the IC's charges for taking the bytes in, with the method
+// and n they are of
+template <typename Build>
+void reply_value(IC_API &ic_api, const char *method, uint64_t n, Build build) {
   const uint64_t start = IC_API::performance_counter(PC::Instructions);
   ic_api.to_wire(build());
-  g_last_reply.instructions =
-      IC_API::performance_counter(PC::Instructions) - start;
-  g_last_reply.n = g_last_n;
+  g_last_reply = {method, n,
+                  IC_API::performance_counter(PC::Instructions) - start};
 }
 
 // How a case sends its value: encoded and hashed, or as the reply itself
-const auto encode = [](IC_API &ic_api, auto build) {
-  encode_and_reply(ic_api, build);
+struct Encode {
+  template <typename Build>
+  void operator()(IC_API &ic_api, uint64_t, Build build) const {
+    encode_and_reply(ic_api, build);
+  }
 };
-const auto reply_with = [](IC_API &ic_api, auto build) {
-  reply_value(ic_api, build);
+struct Reply {
+  const char *method;
+  template <typename Build>
+  void operator()(IC_API &ic_api, uint64_t n, Build build) const {
+    reply_value(ic_api, method, n, build);
+  }
 };
 
 uint64_t read_n(IC_API &ic_api) {
   uint64_t n = 0;
   ic_api.from_wire(CandidTypeNat64{&n});
-  g_last_n = n;
   return n;
 }
 
@@ -460,7 +466,7 @@ template <typename Send> void case_mail_get(IC_API &ic_api, Send send) {
   const uint64_t n = read_n(ic_api);
   const Summary summary = make_summary(n);
   const std::vector<uint8_t> raw = make_blob(n);
-  send(ic_api, [&]() -> CandidType {
+  send(ic_api, n, [&]() -> CandidType {
     std::vector<CandidType> seen;
     seen.push_back(seen_value("2vxsx-fae", std::string("Alice"), 1));
     seen.push_back(seen_value("aaaaa-aa", std::nullopt, 2));
@@ -477,7 +483,7 @@ template <typename Send>
 void case_mail_export_chunk(IC_API &ic_api, Send send) {
   const uint64_t n = read_n(ic_api);
   std::vector<uint8_t> data = make_blob(n);
-  send(ic_api, [&]() -> CandidType {
+  send(ic_api, n, [&]() -> CandidType {
     CandidTypeRecord r;
     r.append("data", CandidTypeVecNat8{std::move(data)});
     r.append("size", CandidTypeNat64{n});
@@ -487,13 +493,15 @@ void case_mail_export_chunk(IC_API &ic_api, Send send) {
 }
 
 template <typename Send> void case_blob(IC_API &ic_api, Send send) {
-  const std::vector<uint8_t> v = make_blob(read_n(ic_api));
-  send(ic_api, [&]() -> CandidType { return CandidTypeVecNat8{v}; });
+  const uint64_t n = read_n(ic_api);
+  const std::vector<uint8_t> v = make_blob(n);
+  send(ic_api, n, [&]() -> CandidType { return CandidTypeVecNat8{v}; });
 }
 
 template <typename Send> void case_text(IC_API &ic_api, Send send) {
-  const std::string s = make_text(read_n(ic_api));
-  send(ic_api, [&]() -> CandidType { return CandidTypeText{s}; });
+  const uint64_t n = read_n(ic_api);
+  const std::string s = make_text(n);
+  send(ic_api, n, [&]() -> CandidType { return CandidTypeText{s}; });
 }
 
 template <typename Send> void case_vec_nat64(IC_API &ic_api, Send send) {
@@ -501,7 +509,7 @@ template <typename Send> void case_vec_nat64(IC_API &ic_api, Send send) {
   std::vector<uint64_t> v(n);
   for (uint64_t j = 0; j < n; ++j)
     v[j] = nat64_at(j);
-  send(ic_api, [&]() -> CandidType { return CandidTypeVecNat64{v}; });
+  send(ic_api, n, [&]() -> CandidType { return CandidTypeVecNat64{v}; });
 }
 
 void encode_vec_record10() {
@@ -552,12 +560,11 @@ void encode_small() {
 #define ICPP_BENCH_CASE(name)                                                  \
   void encode_##name() {                                                       \
     IC_API ic_api(CanisterQuery{std::string(__func__)}, false);                \
-    case_##name(ic_api, encode);                                               \
+    case_##name(ic_api, Encode{});                                             \
   }                                                                            \
   void reply_##name() {                                                        \
     IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);               \
-    case_##name(ic_api, reply_with);                                           \
-    g_last_reply.method = __func__;                                            \
+    case_##name(ic_api, Reply{"reply_" #name});                                \
   }
 ICPP_BENCH_CASE(mail_get)
 ICPP_BENCH_CASE(mail_export_chunk)

@@ -32,7 +32,8 @@ with it through `IC_API::to_wire`, as a canister does. It counts the building,
 the serializing and the reply itself. That includes the IC's fee for taking a
 reply in: 500 instructions per `ic0.msg_reply_data_append`, plus 50 per byte
 (`BYTE_TRANSMISSION_COST_FACTOR` in the IC's
-`rs/embedders/src/wasmtime_embedder/linker.rs`).
+`rs/embedders/src/wasmtime_embedder/linker.rs`, as of 2026-11; the IC may
+change it, and the baselines with it).
 
 | Case (1.9 MB)  | encode | reply  |
 |----------------|-------:|-------:|

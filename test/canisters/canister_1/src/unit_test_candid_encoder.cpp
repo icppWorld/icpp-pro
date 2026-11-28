@@ -846,6 +846,13 @@ void test_encode_in_place() {
   CandidTypeVecRecord no_value{missing_column};
   check(!no_value.has_M(),
         "encode in place: a vec of records with a column without a value");
+  CandidTypeRecord rows_missing_column;
+  rows_missing_column.append(
+      "a", CandidTypeVecText{std::vector<std::string>{"x", "y"}});
+  rows_missing_column.append("b", CandidTypeValue{g, g.vec(t_text)});
+  CandidTypeVecRecord rows_no_value{rows_missing_column};
+  check(!rows_no_value.has_M(),
+        "encode in place: rows with a column without a value");
 }
 
 } // namespace

@@ -998,14 +998,16 @@ void test_utf8_differential() {
   size_t valid = 0;
   for (int k = 0; k < 4000; ++k) {
     std::vector<uint8_t> s;
-    const size_t size = next() % 300;
-    // Strings with short and with long runs of ASCII
-    const uint64_t spread = 2 + next() % 30;
+    // Strings with short runs of ASCII, and 1 in 8 longer, with long runs
+    const bool long_runs = next() % 8 == 0;
+    const size_t size = next() % (long_runs ? 1000 : 300);
+    const uint64_t spread = 2 + next() % (long_runs ? 200 : 30);
     while (s.size() < size) {
       const uint64_t r = next();
       if (r % spread != 0) {
-        // Any ASCII byte, 0x00 and 0x7f included
-        s.push_back(uint8_t(r % 128));
+        // Any ASCII byte, 0x00 and 0x7f included, from bits of r that the
+        // test above does not use
+        s.push_back(uint8_t((r >> 32) % 128));
       } else {
         const size_t p = (r >> 8) % 10;
         // Mostly valid characters, so that many strings are valid UTF-8

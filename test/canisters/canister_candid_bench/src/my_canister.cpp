@@ -71,7 +71,7 @@ template <typename Build> void encode_and_reply(IC_API &ic_api, Build build) {
 // The last reply case, for last_reply_instructions: a reply cannot carry its
 // own count, so a test reads it next, and checks it is of its own call
 struct LastReply {
-  std::string method;
+  const char *method = ""; // __func__ of the case: static, nothing to allocate
   uint64_t n = 0;
   uint64_t instructions = 0;
 };
@@ -85,9 +85,8 @@ template <typename Build>
 void reply_value(IC_API &ic_api, const char *method, uint64_t n, Build build) {
   const uint64_t start = IC_API::performance_counter(PC::Instructions);
   ic_api.to_wire(build());
-  // Counted first: the method's string is not part of the reply
-  const uint64_t used = IC_API::performance_counter(PC::Instructions) - start;
-  g_last_reply = {method, n, used};
+  g_last_reply = {method, n,
+                  IC_API::performance_counter(PC::Instructions) - start};
 }
 
 // How a case sends its value: encoded and hashed, or as the reply itself
@@ -577,7 +576,7 @@ ICPP_BENCH_CASE(vec_nat64)
 void last_reply_instructions() {
   IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
   CandidTypeRecord r;
-  r.append("method", CandidTypeText{g_last_reply.method});
+  r.append("method", CandidTypeText{std::string(g_last_reply.method)});
   r.append("n", CandidTypeNat64{g_last_reply.n});
   r.append("instructions", CandidTypeNat64{g_last_reply.instructions});
   ic_api.to_wire(r);

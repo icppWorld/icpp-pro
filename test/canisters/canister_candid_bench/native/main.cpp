@@ -71,8 +71,8 @@ int main() {
                        "(7 : nat64)", "size = 55 : nat64");
 
   // Replying: the value itself is the reply, and last_reply_instructions
-  // gives the method and n of the case that made the count. Each case has
-  // its own n, so a count left from another case shows
+  // gives the method and n of the case that made the count. The method shows
+  // a count left from another case; the n, a case that records a wrong one
   const auto check_last_reply = [&](const std::string &method,
                                     const std::string &n) {
     mockIC.run_test_text("last_reply_instructions: the method of " + method,

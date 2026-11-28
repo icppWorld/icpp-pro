@@ -41,6 +41,9 @@
   "decode text cyrillic 1.9 MB": {
     "instructions": 107330925
   },
+  "decode text cyrillic prose 1.9 MB": {
+    "instructions": 106602632
+  },
   "decode text mixed 1.9 MB": {
     "instructions": 33473736
   },

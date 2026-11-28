@@ -956,22 +956,28 @@ void test_utf8_words() {
                            std::to_string(fast) + ", reference " +
                            std::to_string(ref));
       }
-  // After a character and a lone ASCII byte, as a space between the words of
-  // a non-Latin script, which takes a path of its own
+  // After a character and one or two ASCII bytes, as a space or ", " between
+  // the words of a non-Latin script: one takes a path of its own, two are the
+  // shortest run that goes out of line
   for (const Case &c : cases)
-    for (size_t before = 0; before <= 16; ++before) {
-      std::vector<uint8_t> s(before, 'a');
-      s.insert(s.end(), {0xd0, 0xbf, ' '}); // U+043F, then a space
-      s.insert(s.end(), c.bytes.begin(), c.bytes.end());
-      s.insert(s.end(), {0xd0, 0xbf, 'b'});
-      const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());
-      const bool ref = utf8_reference(s.data(), s.size());
-      if (fast != c.valid || ref != c.valid)
-        check(false, "utf8 words: " + hex(c.bytes) + " after a lone space, " +
-                         std::to_string(before) + " ASCII bytes in: fast " +
-                         std::to_string(fast) + ", reference " +
-                         std::to_string(ref));
-    }
+    for (size_t before = 0; before <= 16; ++before)
+      for (size_t spaces : {size_t(1), size_t(2)}) {
+        std::vector<uint8_t> s;
+        for (size_t k = 0; k < before; ++k)
+          s.push_back(ascii(k));
+        s.insert(s.end(), {0xd0, 0xbf}); // U+043F
+        s.insert(s.end(), spaces, ' ');
+        s.insert(s.end(), c.bytes.begin(), c.bytes.end());
+        s.insert(s.end(), {0xd0, 0xbf, 'b'});
+        const bool fast = CandidDecoder::is_valid_utf8(s.data(), s.size());
+        const bool ref = utf8_reference(s.data(), s.size());
+        if (fast != c.valid || ref != c.valid)
+          check(false, "utf8 words: " + hex(c.bytes) + " after " +
+                           std::to_string(spaces) + " spaces, " +
+                           std::to_string(before) + " ASCII bytes in: fast " +
+                           std::to_string(fast) + ", reference " +
+                           std::to_string(ref));
+      }
   check(CandidDecoder::is_valid_utf8(nullptr, 0), "utf8 words: empty text");
 }
 
@@ -1013,12 +1019,11 @@ void test_utf8_differential() {
             "utf8 differential: string " + std::to_string(k) + ": " + hex(s));
     valid += fast;
   }
-  // Both verdicts must be common, or the comparison says little. With this
-  // seed, these pieces and lengths, 2,658 strings are valid: a change
-  // to any of them may need new bounds
-  check(valid > 400 && valid < 3600,
-        "utf8 differential: " + std::to_string(valid) +
-            " of 4000 strings valid");
+  // Both verdicts must be common, or the comparison says little. This seed,
+  // these pieces and lengths give 2,658 valid strings (Python's UTF-8 decoder
+  // agrees): a change to any of them needs the new count
+  check(valid == 2658, "utf8 differential: " + std::to_string(valid) +
+                           " of 4000 strings valid");
 }
 
 } // namespace

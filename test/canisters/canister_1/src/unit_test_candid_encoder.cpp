@@ -747,8 +747,6 @@ void test_record_room() {
         "wide record: all 100 fields");
 }
 
-} // namespace
-
 // CandidSerialize writes each value's encoding straight into the message
 // (append_M_to), where the value has not built it yet. The message must be what
 // the independent CandidEncoder writes, and get_M() must still give each value
@@ -816,7 +814,27 @@ void test_encode_in_place() {
             std::vector<uint8_t>(expected.begin() + header.size(),
                                  expected.end()),
         "encode in place: get_M() gives each value after the message");
+
+  // An opt vec made from a base reference to a value encoded lazily: its
+  // copy of the base must hold the encoding, also from this constructor
+  CandidTypeVecNat8 bytes{std::vector<uint8_t>{6, 7}};
+  CandidTypeOptVec opt(static_cast<const CandidTypeRoot &>(bytes));
+  VecBytes opt_M;
+  opt_M.append_bytes(std::vector<uint8_t>{1, 2, 6, 7}.data(), 4);
+  check(opt.get_M().vec_uint8_t() == opt_M.vec_uint8_t(),
+        "encode in place: an opt vec from a base reference");
+
+  // A value nested in a record that has none, written in place: append_M_to
+  // says so, as has_M() does, and CandidSerialize traps on it
+  CandidTypeRecord missing;
+  missing.append("a", CandidTypeText{std::string("x")});
+  missing.append("b", CandidTypeValue{g, t_text});
+  VecBytes out;
+  check(!missing.append_M_to(out) && !missing.has_M(),
+        "encode in place: a missing nested value is reported");
 }
+
+} // namespace
 
 int unit_test_candid_encoder() {
   test_leb128();

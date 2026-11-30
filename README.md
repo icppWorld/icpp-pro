@@ -58,8 +58,12 @@ The source code is open source and available at:
   existed, you start on icpp-pro's branch by hand, without ref overrides, and
   watch it; it cancels the earlier run of that workflow on that branch. The workflows are
   `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and `siblings-verify`:
-  `gh run watch -R icppWorld/icpp-pro $(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
+  `id=$(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id`.
   Until they pass, the icpp-candid pull request has not been tested.
+- The required checks (`all-ubuntu`, `all-mac`) count only from runs a push
+  starts; a run started by hand does not satisfy them. A pull request that
+  changes no code path gets them from a one-line change to
+  `.github/trigger.txt`.
 - Nothing heavier than the affected canisters runs on a laptop, except the
   upgrade gate (`make upgrade-test`).
 - CodeRabbit on GitHub reviews each pull request when it opens. Each of its

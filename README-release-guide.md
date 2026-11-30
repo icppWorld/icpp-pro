@@ -22,7 +22,9 @@ Heavy runs belong in CI. On the laptop the only release gate is
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
 URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
-`gh --version` (2.103 works) and upgrade first.
+`gh --version` (2.103 works) and upgrade first. They wait 10 seconds before
+watching: a run watched the moment it is created has no jobs yet, and
+`gh run watch` returns at once.
 
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
@@ -62,7 +64,7 @@ new commits, and wait for their CI (`cicd-ubuntu`, `cicd-mac`,
 tests it, and an icpp-candid-only fix does not start it, so start it on `main`:
 
 ```bash
-ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); for id in $ids; do gh run watch -R icppWorld/icpp-pro $id; done
+ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch -R icppWorld/icpp-pro $id; done
 ```
 
 ## Deep reviews of the release
@@ -156,7 +158,7 @@ merged in icpp-candid only), start one and watch it; `gh workflow run` prints
 the URL of the run it creates:
 
 ```bash
-gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2)
+id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id
 ```
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
@@ -172,7 +174,7 @@ total, from the manually triggered `fuzz` workflow:
 
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
-gh run watch -R icppWorld/icpp-pro $(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2)
+id=$(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id
 ```
 
 It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or

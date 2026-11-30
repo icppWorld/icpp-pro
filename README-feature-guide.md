@@ -73,7 +73,8 @@ what makes cross-repo work trackable and the PRs easy to relate.
   it), then icpp-demos, then icpp-docs (its includes read the other two), then
   llama_cpp_canister and email-canister. The `siblings-verify` run of
   icpp-pro's merge still tests the siblings' old `main`: after the last sibling
-  merges, run it again with `gh workflow run siblings-verify.yml --ref main`.
+  merges, run it again with
+  `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main`.
 - Exception: the release ceremony pushes the version-bump commit directly to
   `main`, as prescribed by README-release-guide.md.
 
@@ -123,8 +124,8 @@ conda activate icpp-pro
 make all-static                  # clang-format + black + pylint + mypy
 make install-didc                # once: the native tests in Candid text run didc
 # targeted, for the canisters you touched:
-cd test/canisters/<canister> && icpp build-native && icpp run-native
-cd test/canisters/<canister> && icpp build-wasm
+(cd test/canisters/<canister> && icpp build-native && icpp run-native)
+(cd test/canisters/<canister> && icpp build-wasm)
 ```
 
 The full suite (`make all-tests`) runs in CI, not on the laptop: it builds and
@@ -190,11 +191,11 @@ their own workflows accept the refs (`workflow_call`).
 
 - **When it runs:** on every branch push that changes `src/`, `Makefile`,
   `scripts/`, `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
-  `.github/actions/` or the workflow, so a PR gets it next to the main CI. An
-  icpp-candid push does not start it: start it on icpp-pro's branch of the
-  same name. By
-  hand, e.g. on `main` after a sibling merges:
-  `gh workflow run siblings-verify.yml --ref main`.
+  `.github/actions/` or the workflow, so a PR gets it next to the main CI.
+  icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
+  CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
+  Contributing). By hand, e.g. on `main` after a sibling merges:
+  `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main`.
 - **Which sibling commits:** each sibling's branch of the same name when one
   exists, else `main` (see Branching & PRs). Push the sibling's branch before
   icpp-pro's, or re-run: the refs are resolved when the run starts. A dispatch
@@ -216,15 +217,16 @@ Each sibling manages its own test identity (`icpp-demos-testing`,
 
 **This is load-bearing, not housekeeping.** The `siblings-verify-*` targets (CI
 runs `siblings-verify-demos`) shell out to the sibling repos, and each one runs
-whatever `icpp` is on the `PATH`. A leg only tells you something about the code you are developing if the environment
-is running an **editable install of this working tree**.
+whatever `icpp` is on the `PATH`. A leg only tells you something about the code
+you are developing if the environment is running an **editable install of this
+working tree**.
 
 It is easy for it not to be. Every sibling's `requirements.txt` pins icpp-pro
 from PyPI:
 
-| Sibling            | Pin                  | Effect on an editable dev install              |
-|--------------------|----------------------|------------------------------------------------|
-| icpp-demos         | `icpp-pro>=X.Y.Z`    | harmless while the dev version satisfies it    |
+| Sibling            | Pin                  | Effect on an editable dev install                 |
+|--------------------|----------------------|---------------------------------------------------|
+| icpp-demos         | `icpp-pro>=X.Y.Z`    | harmless while the dev version satisfies it       |
 | llama_cpp_canister | `icpp-pro==X.Y.Z`    | **replaces it** unless the versions match exactly |
 
 So the order of installation decides what gets tested. The
@@ -236,11 +238,11 @@ environment fails loudly instead of quietly verifying the released icpp-pro.
 
 Pick the env, per README-contributors-guide.md:
 
-| Use                                    | conda env                     | Prepare with                                 |
-|----------------------------------------|-------------------------------|----------------------------------------------|
-| Ceremony 3 (icpp-pro's own tests)      | `icpp-pro`                    | `make install-python`                        |
-| `siblings-verify-docs` / `-demos`      | `icpp-pro-w-demos`            | `make install-python-w-demos`                |
-| llama legs, `make upgrade-test-llama`  | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister` |
+| Use                                   | conda env                       | Prepare with                                 |
+|---------------------------------------|---------------------------------|----------------------------------------------|
+| Ceremony 3 (icpp-pro's own tests)     | `icpp-pro`                      | `make install-python`                        |
+| `siblings-verify-docs` / `-demos`     | `icpp-pro-w-demos`              | `make install-python-w-demos`                |
+| llama legs, `make upgrade-test-llama` | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister`   |
 
 If you ever hand-install a sibling's requirements, re-run
 `make verify-dev-install` before trusting the result.

@@ -34,7 +34,7 @@ make install-icp
 |-----------------------------------------|-----------------------------------------------------------------------------------|
 | `make all-tests`                        | Run everything (CI only, never on the laptop, see Testing)                        |
 | `make all-static`                       | All static checks (cpp-format, cpp-lint, python-format, python-lint, python-type) |
-| `make all-canister-native`              | Build all canisters as native executables (CI; locally only one canister)         |
+| `make all-canister-native`              | Build all canisters as native executables (CI; locally one canister, see below)   |
 | `make all-canister-deploy-local-pytest` | Deploy canisters locally and run pytest (CI; locally `CANISTERS=<name>`)          |
 | `make python-format`                    | Format Python with black                                                          |
 | `make python-lint`                      | Lint Python with pylint                                                           |

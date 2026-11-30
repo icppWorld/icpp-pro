@@ -58,7 +58,7 @@ new commits, and wait for their CI (`cicd-ubuntu`, `cicd-mac`,
 tests it, and an icpp-candid-only fix does not start it, so start it on `main`:
 
 ```bash
-for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main; done
+ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); for id in $ids; do gh run watch -R icppWorld/icpp-pro $id; done
 ```
 
 ## Deep reviews of the release

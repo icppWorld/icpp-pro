@@ -11,11 +11,13 @@ user-invocable: true
 
 The sibling check runs in CI (`.github/workflows/siblings-verify.yml`). It runs
 by itself on every icpp-pro branch push that changes its source, scripts or
-build files; an icpp-candid push does not start it. To run it by hand, e.g.
-for an icpp-candid change or after a sibling's branch was pushed:
+build files. icpp-candid has no CI of its own: for an icpp-candid change,
+start icpp-pro's CI and this check on icpp-pro's branch of the same name
+(README.md, Contributing). To run it by hand, e.g. for an icpp-candid change
+or after a sibling's branch was pushed:
 
 ```bash
-gh run watch $(gh workflow run siblings-verify.yml --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)
+gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)
 ```
 
 `gh workflow run` prints the URL of the run it creates, so this watches that

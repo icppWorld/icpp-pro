@@ -68,9 +68,12 @@ what makes cross-repo work trackable and the PRs easy to relate.
 - **Every PR requires a manual approval by the maintainer before merging** —
   no self-merges, no auto-merge, in every repo. An AI agent never merges a PR
   on its own; it asks and waits for the approval.
-- Merge order: **icpp-pro first** (the siblings build against it), then
-  icpp-demos, then icpp-docs (its includes read the other two), then
-  llama_cpp_canister.
+- Merge order, back to back: **icpp-candid first** (icpp-pro's CI on `main`
+  builds against icpp-candid `main`), then icpp-pro (the siblings build against
+  it), then icpp-demos, then icpp-docs (its includes read the other two), then
+  llama_cpp_canister. The `siblings-verify` run of icpp-pro's merge still tests
+  the siblings' old `main`: after the last sibling merges, run it again with
+  `gh workflow run siblings-verify.yml --ref main`.
 - Exception: the release ceremony pushes the version-bump commit directly to
   `main`, as prescribed by README-release-guide.md.
 
@@ -155,8 +158,9 @@ has a `test/test_after_upgrade.py` and runs those tests. Options:
 `python -m scripts.upgrade_test --canister-dir <dir> --released-version X.Y.Z
 --pytest-before "<cmd>" --pytest-after "<cmd>"`.
 
-For changes to IC_API / core headers, also run the same gate against the
-heaviest downstream consumer:
+For changes to IC_API / core headers, the same gate can run against the
+heaviest downstream consumer. It builds and deploys llama_cpp_canister twice,
+so run it only with the maintainer's OK, and never next to another heavy run:
 
 ```bash
 make upgrade-test-llama
@@ -176,8 +180,8 @@ and a local network per demo canister; on 2026-11-28 that crashed the
 maintainer's laptop twice. Each leg runs on its own runner, in parallel, so the
 check takes as long as its slowest leg (~30 min, the demos):
 
-| Leg   | Runs                                                                                  |
-|-------|---------------------------------------------------------------------------------------|
+| Leg   | Runs                                                                                   |
+|-------|----------------------------------------------------------------------------------------|
 | docs  | icpp-docs' strict `make mkdocs-build`: a moved `// docs start:` marker fails it        |
 | demos | icpp-demos' own `verify-dev.yml`: every demo canister, native and deployed (`JOBS=3`)  |
 
@@ -185,8 +189,9 @@ The llama_cpp_canister native leg and the email-canister leg are added once
 their own workflows accept the refs (`workflow_call`).
 
 - **When it runs:** on every branch push that changes `src/`, `Makefile`,
-  `scripts/`, `pyproject.toml`, `version_clang.txt` or the workflow, so a PR gets
-  it next to the main CI. By hand, e.g. for a release:
+  `scripts/`, `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
+  `.github/actions/` or the workflow, so a PR gets it next to the main CI. By
+  hand, e.g. on `main` after a sibling merges:
   `gh workflow run siblings-verify.yml --ref main`.
 - **Which sibling commits:** each sibling's branch of the same name when one
   exists, else `main` (see Branching & PRs). Push the sibling's branch before

@@ -101,12 +101,13 @@ git push origin --delete "release-base/$PREV"
 
 ## What CI already tests
 
-The manual wheel-install matrix of earlier releases is dropped (2026-11-30).
-On the version-bump commit, CI covers what it did:
+There is no manual wheel-install matrix. On the version-bump commit, CI runs:
 
 - `cicd-wheel-test`: both wheels built and installed in a clean venv with only
-  the runtime dependencies, then `icpp --version` and every command module
-  imported.
+  the runtime dependencies, on Python 3.11, then `icpp --version` and every
+  command module imported. It does not run `icpp init` or a build from the
+  installed wheel, so a wheel that leaves out package data (the greet
+  template, the C++ headers) still passes it.
 - `cicd-ubuntu` and `cicd-mac`: the smoke tests (static checks, Python tests,
   greet) on Python 3.11-3.13, and `make all-tests` on 3.14, on Linux, arm64
   macOS and Intel macOS (where all-tests deploys only greet).
@@ -129,15 +130,18 @@ make upgrade-test
 ## Verify the sibling repos
 
 Mandatory before tagging, and run in CI, never on the laptop (see
-README-feature-guide.md, Ceremony 4). Start it right after the version bump:
+README-feature-guide.md, Ceremony 4). The version-bump push to `main` starts
+it; watch the run of that commit:
 
 ```bash
-gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main
-gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
-Every leg must pass on the commit you are about to tag. A push to `main` also
-starts it; a run of that same commit counts.
+Every leg must pass on the commit you are about to tag. When that commit has
+no run (its push changed none of the workflow's paths), start one with
+`gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main` and
+watch it the same way, with `--event workflow_dispatch --branch main` in place
+of `--commit`; it takes a few seconds to show up in `gh run list`.
 
 `make check-sibling-pins` is red until the pins are bumped after the release
 (Follow up steps), so it is not a gate here.
@@ -151,7 +155,7 @@ total, from the manually triggered `fuzz` workflow:
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
 gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600
-gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --event workflow_dispatch --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
@@ -245,17 +249,17 @@ deployments" on the run's page.
   ```
   make greet-deploy-ic
   ```
-- Bump the sibling version pins to the released version, then verify with
-  `make check-sibling-pins` until green:
-  - `icpp-demos/requirements.txt` — `icpp-pro>=X.Y.Z`
-  - `llama_cpp_canister/requirements.txt` — `icpp-pro==X.Y.Z` **and**
-    `llama_cpp_canister/docker/docker-compose.yml` — both the
+- Bump the sibling version pins to the released version:
+  - `icpp-demos/requirements.txt` — `icpp-pro>=X.Y.Z`, through an icpp-demos PR.
+  - llama_cpp_canister and email-canister bump their own pins: hand each the
+    bump through its `_handoff/`. For llama that is `requirements.txt`
+    (`icpp-pro==X.Y.Z`) and `docker/docker-compose.yml` (the
     `icpp: &icpp "X.Y.Z"` anchor and the
-    `name: &base_name "llama-cpp-canister-build:icpp-X.Y.Z"` literal.
-    The wasm hash changes with an icpp-pro bump: llama's own release process
+    `name: &base_name "llama-cpp-canister-build:icpp-X.Y.Z"` literal). The wasm
+    hash changes with an icpp-pro bump: llama's own release process
     (`.claude/skills/llama_cpp_canister-release`) rebuilds and tests its docker
-    wasm against the published release. Hand it the bump through
-    `llama_cpp_canister/_handoff/`; never run that docker leg from here.
+    wasm against the published release; never run that docker leg from here.
+  - `make check-sibling-pins` is green once llama's bump has landed.
 - Release new docs (the `icpp-docs` repo):
   - Update the version label in `mkdocs.yml` nav, `docs/index.md`, and add the
     release to `docs/release-notes.md`

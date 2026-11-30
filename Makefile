@@ -164,7 +164,7 @@ all-canister-native:
 #
 # The sibling repos live next to icpp-pro, as prescribed by
 # README-contributors-guide.md. Override when your layout differs, e.g.
-# `make siblings-verify-api SIBLING_ICPP_DEMOS=~/work/icpp-demos`.
+# `make siblings-verify-docs SIBLING_ICPP_DOCS=~/work/icpp-docs`.
 SIBLING_ICPP_DEMOS ?= ../icpp-demos
 SIBLING_ICPP_DOCS ?= ../icpp-docs
 SIBLING_LLAMA_CPP_CANISTER ?= ../llama_cpp_canister
@@ -238,8 +238,9 @@ verify-dev-install:
 
 # For a CI runner, never a laptop: together the three legs start dozens of
 # clang processes and a local network per demo canister, which crashed one
-# twice (2026-11-28). CI runs the legs as separate jobs of siblings-verify.yml
-# (README-feature-guide.md, Ceremony 4). The docs build, the demos suite and
+# twice (2026-11-28). CI runs the docs and demos legs as separate jobs of
+# siblings-verify.yml; the llama leg is not in CI yet (README-feature-guide.md,
+# Ceremony 4). The docs build, the demos suite and
 # the llama_cpp_canister native tests are independent, so they run in parallel.
 .PHONY: siblings-verify-api
 siblings-verify-api:

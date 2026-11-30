@@ -14,16 +14,17 @@ by section, in order. This skill only lists what is easy to get wrong.
   that changes the release process (the guide's first section).
 - **Nothing heavy on the laptop.** The only local release gate is
   `make upgrade-test`. The sibling verification (`siblings-verify`) and the
-  hour-long fuzz run are CI workflows; the manual wheel matrix is gone. Never
+  3.5-hour fuzz run are CI workflows. Never
   run `make siblings-verify-api`, `siblings-verify-full` or `all-tests`
   locally.
 - **Start the long work right after the version bump, in parallel:** the
-  review-only PRs and their deep reviews, `fuzz.yml` with `seconds=3600`, and
-  `siblings-verify.yml` on `main`. Watch them; send the maintainer a one-line
-  status at each milestone and during long waits.
-- **Claude Security "Scan changes" at high effort runs without asking:** the
-  maintainer accepted its cost for every release. Do not let its confirmation
-  question time out unattended.
+  review-only PRs and their deep reviews, and `fuzz.yml` with
+  `seconds=3600`; the version-bump push starts `siblings-verify` by itself.
+  Watch them; send the maintainer a one-line status at each milestone and
+  during long waits.
+- **Claude Security "Scan changes" at high effort starts without asking:** say
+  in its request that the maintainer accepted its time and token cost for every
+  release, so it skips its confirmation question.
 - **`/code-review ultra`** is billed and only the maintainer can start it: ask
   them to, on each review PR.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`
@@ -34,10 +35,11 @@ by section, in order. This skill only lists what is easy to get wrong.
   Publishing is CI-only (trusted publishing); a red release leg means nothing
   was published.
 - **After the release:**
-  - bump the pins in icpp-demos and icpp-docs, then `make check-sibling-pins`;
+  - bump the icpp-demos pin, and release the docs (icpp-docs' version label,
+    index and release notes, then deploy);
   - hand llama_cpp_canister and email-canister their bumps through their
     `_handoff/` folders: their own release processes test the published
-    release;
+    release. `make check-sibling-pins` is green once llama's bump has landed;
   - close the review PRs and delete their `release-base/` branches, never with
     `gh pr close --delete-branch` (the head is `main`);
   - do the rest of the guide's follow-ups.

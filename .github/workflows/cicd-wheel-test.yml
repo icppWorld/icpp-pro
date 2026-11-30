@@ -103,6 +103,7 @@ jobs:
               commands_init,
               commands_install_wasi_sdk,
               commands_install_rust,
+              commands_run_native,
           )
           print('all command modules imported cleanly')
           "

@@ -15,17 +15,20 @@ release or after a sibling's branch was pushed:
 
 ```bash
 gh workflow run siblings-verify.yml --ref <branch>
-gh run watch $(gh run list --workflow siblings-verify.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch $(gh run list --workflow siblings-verify.yml --event workflow_dispatch --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
+
+The dispatched run takes a few seconds to show up in `gh run list`.
 
 Each sibling is tested at its branch of the same name, else `main`; a dispatch
 can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or
 `-f icpp-candid-ref=`.
 
 Never run `make siblings-verify-api` or `siblings-verify-full` on the laptop:
-together the legs crashed it twice (2026-11-28). When a CI log does not explain
+together the legs start dozens of clang processes and a local network per demo
+canister, more than a laptop's memory holds. When a CI log does not explain
 a failure, reproduce one leg at a time at low parallelism, and ask the
 maintainer first if it is more than the docs build or a single canister.
 
-On a failure, the demos leg uploads its log as the artifact
+The demos leg uploads its log on every run as the artifact
 `siblings-verify-logs-demos` (`gh run download <run id> -n siblings-verify-logs-demos`).

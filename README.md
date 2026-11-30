@@ -49,9 +49,10 @@ The source code is open source and available at:
     decided, so it does not redo them; when a round only reverses an earlier
     one, record the choice and stop;
   - `make all-static` and the tests of the affected canisters pass.
-- CI runs the full test suite and the sibling repos (`siblings-verify`) on
-  every push that changes code; nothing heavier than the affected canisters
-  runs on a laptop.
+- CI runs the full test suite on every push that changes code, and
+  `siblings-verify` (icpp-docs and icpp-demos against the branch) on every push
+  that changes what they use; nothing heavier than the affected canisters runs
+  on a laptop.
 - CodeRabbit on GitHub reviews each pull request when it opens. Each of its
   findings gets a fix, or a reply saying why not. Ask it for a re-review
   (`@coderabbitai review`) only after a code fix of a real finding. It does

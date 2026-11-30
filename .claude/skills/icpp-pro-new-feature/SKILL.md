@@ -66,8 +66,8 @@ see the `icpp-pro-verify-siblings` skill. Never run them as a whole locally.
 - Commit per repo on the shared `feature/<slug>` branch: single-line message,
   no trailers, no `--no-verify`. Push only when the user asks.
 - PRs: one per changed repo from the same branch name, cross-referencing the
-  icpp-pro PR. Merge order: icpp-pro → icpp-demos → icpp-docs →
-  llama_cpp_canister.
+  icpp-pro PR. Merge them in the order of the guide's Branching & PRs
+  (icpp-candid first), then re-run `siblings-verify` on `main`.
 - Reviews: as defined in the README's Contributing section (the only place
   they are defined). CodeRabbit's GitHub findings go through
   `/coderabbit:autofix`; it never blocks a merge.

@@ -1,6 +1,6 @@
 """Assert icpp-pro & icpp-candid are editable installs of THIS working tree.
 
-Sibling verification (`make siblings-verify-api`, `make upgrade-test-llama`)
+Sibling verification (the `siblings-verify-*` targets, `make upgrade-test-llama`)
 shells out to icpp-demos and llama_cpp_canister, which run whatever `icpp` is on
 the PATH. That is only a test of the dev tree if the dev tree is what is
 installed.

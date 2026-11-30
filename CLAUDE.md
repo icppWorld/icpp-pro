@@ -168,8 +168,10 @@ linter pins across icpp-pro, icpp-candid, icpp-demos, and llama_cpp_canister.
 **README-feature-guide.md is the canonical process** for planning,
 implementing, testing, and releasing features — including the
 backward-compatibility rule (additive only; canisters built with the previous
-release must upgrade as-is, enforced by `make upgrade-test`) and the tiered
-sibling-repo verification (`make siblings-verify-api` / `siblings-verify-full`).
+release must upgrade as-is, enforced by `make upgrade-test`) and the sibling
+verification, which runs in CI (`siblings-verify.yml`), never on the laptop.
+Reviews are defined once, in README.md's Contributing section; releases in
+README-release-guide.md.
 The skills `icpp-pro-new-feature`, `icpp-pro-verify-siblings`, and
 `icpp-pro-release` (`.claude/skills/`) wrap the ceremonies.
 

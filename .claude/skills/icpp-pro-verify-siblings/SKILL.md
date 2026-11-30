@@ -1,42 +1,31 @@
 ---
 name: icpp-pro-verify-siblings
-description: Tiered verification of the sibling repos (icpp-demos, icpp-docs, llama_cpp_canister) after an icpp-pro change — pick the tier from what changed, run the corresponding make targets
+description: Verify the sibling repos (icpp-docs, icpp-demos, and later llama_cpp_canister and email-canister) against an icpp-pro change, through the siblings-verify CI workflow - never as a whole on the laptop
 disable-model-invocation: false
 user-invocable: true
 ---
 
 # Verify the sibling repos
 
-Read `README-feature-guide.md` Ceremony 4. Pick the tier from what changed in
-icpp-pro, then run the target from the icpp-pro repo root:
+`README-feature-guide.md` Ceremony 4 is the source of truth; read it.
 
-| What changed                                                 | Run                             |
-|--------------------------------------------------------------|---------------------------------|
-| Internal only                                                | nothing (icpp-pro tests suffice)|
-| Public surface (headers, IC_API, conftest_base, smoketest)   | `make siblings-verify-api`      |
-| Build machinery / toolchain / anything wasm-affecting        | `make siblings-verify-api` + `make -C ../llama_cpp_canister docker-build-wasm test-llm-wasm-prebuilt` |
-| Release (before tagging)                                     | `make siblings-verify-api`      |
+The sibling check runs in CI (`.github/workflows/siblings-verify.yml`). It runs
+by itself on every branch push that changes code. To run it by hand, e.g. at a
+release or after a sibling's branch was pushed:
 
-What the targets do:
+```bash
+gh workflow run siblings-verify.yml --ref <branch>
+gh run watch $(gh run list --workflow siblings-verify.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+```
 
-- `siblings-verify-api` = `icpp-docs make mkdocs-build` (breaks loudly when a
-  `// docs start:` include marker moved) + `icpp-demos make all-tests` +
-  `llama_cpp_canister make test-llm-native`. NOTE: the llama native leg needs
-  an x86_64 host (ggml `arch/x86/` sources are hard-coded in its icpp.toml);
-  on an arm64 Mac it fails at link time — rely on llama's CI for that leg.
-- `siblings-verify-full` = the above + llama docker wasm build & prebuilt
-  pytest (heavy: docker + models). Run it after the release, once llama's
-  pin is bumped: before that, its docker build installs the previous
-  icpp-pro from PyPI.
+Each sibling is tested at its branch of the same name, else `main`; a dispatch
+can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or
+`-f icpp-candid-ref=`.
 
-Also useful:
+Never run `make siblings-verify-api` or `siblings-verify-full` on the laptop:
+together the legs crashed it twice (2026-11-28). When a CI log does not explain
+a failure, reproduce one leg at a time at low parallelism, and ask the
+maintainer first if it is more than the docs build or a single canister.
 
-- `make check-sibling-pins` — version & linter pins in sync across all repos.
-- Sibling deps into the dev env: `make install-python-w-demos`,
-  `make install-python-w-llama_cpp_canister`.
-- Sibling layout & override: `SIBLING_ICPP_DEMOS`, `SIBLING_ICPP_DOCS`,
-  `SIBLING_LLAMA_CPP_CANISTER` make variables (default `../<repo>`).
-
-Identities are per-repo (`icpp-demos-testing`, `llama-cpp-testing`,
-`icpp-pro-testing`) and auto-created by each Makefile; the machine-wide active
-identity is never read or written.
+On a failure, the demos leg uploads its log as the artifact
+`siblings-verify-logs-demos` (`gh run download <run id> -n siblings-verify-logs-demos`).

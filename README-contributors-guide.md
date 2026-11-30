@@ -68,7 +68,7 @@ make install-python-w-llama_cpp_canister
 # Verify all packages are correctly installed in editable mode.
 # Do not skip this: each sibling's requirements.txt pins icpp-pro from PyPI, so
 # a hand-installed requirements file can replace the editable install with a
-# released wheel - after which the sibling verification tiers silently test the
+# released wheel - after which the sibling verification targets silently test the
 # RELEASED icpp-pro instead of your working tree.
 make verify-dev-install
 #  -> ✅ dev install verified: icpp-pro & icpp-candid are this working tree

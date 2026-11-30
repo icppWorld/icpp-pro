@@ -43,12 +43,20 @@ The source code is open source and available at:
 - Work on a branch and open a pull request into `main`. Every pull request
   needs a manual approval from the maintainer before it merges.
 - Before each push to a pull request:
-  - a local CodeRabbit review of the branch against `main`
-    (`coderabbit review --base main --agent`);
-  - a code review and a security review of the branch;
+  - on a larger change (over ~200 lines), `/simplify` first;
+  - `/code-review` and `/security-review` of the branch, each repeated until a
+    round leaves nothing to address. Pass each round the findings already
+    decided, so it does not redo them; when a round only reverses an earlier
+    one, record the choice and stop;
   - `make all-static` and the tests of the affected canisters pass.
-- CodeRabbit on GitHub also reviews every push to a pull request. Each of its
-  findings gets a fix, or a reply saying why not.
+- CI runs the full test suite and the sibling repos (`siblings-verify`) on
+  every push that changes code; nothing heavier than the affected canisters
+  runs on a laptop.
+- CodeRabbit on GitHub reviews each pull request when it opens. Each of its
+  findings gets a fix, or a reply saying why not. Ask it for a re-review
+  (`@coderabbitai review`) only after a code fix of a real finding. It does
+  not block a merge: when it is rate-limited or slow, the pull request merges
+  on the clean reviews above, and says so.
 - The pull request lists each review's findings and what was done about them.
 - A change to `CLAUDE.md` or to the skills in `.claude/skills/` also gets a
   prompt audit (`/claude-api prompt-audit`).

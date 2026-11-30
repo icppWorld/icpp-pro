@@ -43,12 +43,30 @@ The source code is open source and available at:
 - Work on a branch and open a pull request into `main`. Every pull request
   needs a manual approval from the maintainer before it merges.
 - Before each push to a pull request:
-  - a local CodeRabbit review of the branch against `main`
-    (`coderabbit review --base main --agent`);
-  - a code review and a security review of the branch;
+  - on a larger change (over ~200 lines), `/simplify` first;
+  - `/code-review` and `/security-review` of the branch, each repeated until a
+    round leaves nothing to address. Pass each round the findings already
+    decided, so it does not redo them; when a round only reverses an earlier
+    one, record the choice and stop;
   - `make all-static` and the tests of the affected canisters pass.
-- CodeRabbit on GitHub also reviews every push to a pull request. Each of its
-  findings gets a fix, or a reply saying why not.
+- CI runs the full test suite on every icpp-pro push that changes code, and
+  `siblings-verify` (icpp-docs and icpp-demos against the branch) on every
+  icpp-pro push that changes its source, scripts or build files. icpp-candid
+  has no CI of its own: for an icpp-candid change, push its branch first, then
+  icpp-pro's branch of the same name. A workflow that this push did not start
+  (its paths did not change), or that started before the icpp-candid branch
+  existed, you start on icpp-pro's branch by hand, without ref overrides, and
+  watch it; it cancels the earlier run of that workflow on that branch. The workflows are
+  `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and `siblings-verify`:
+  `gh run watch -R icppWorld/icpp-pro $(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
+  Until they pass, the icpp-candid pull request has not been tested.
+- Nothing heavier than the affected canisters runs on a laptop, except the
+  upgrade gate (`make upgrade-test`).
+- CodeRabbit on GitHub reviews each pull request when it opens. Each of its
+  findings gets a fix, or a reply saying why not. Ask it for a re-review
+  (`@coderabbitai review`) only after a code fix of a real finding. It does
+  not block a merge: when it is rate-limited or slow, the pull request merges
+  on the clean reviews above, and says so.
 - The pull request lists each review's findings and what was done about them.
 - A change to `CLAUDE.md` or to the skills in `.claude/skills/` also gets a
   prompt audit (`/claude-api prompt-audit`).

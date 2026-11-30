@@ -30,18 +30,18 @@ make install-icp
 
 ## Common Commands
 
-| Command                                  | Purpose                                              |
-|------------------------------------------|------------------------------------------------------|
-| `make all-tests`                         | Run everything: static checks + native builds + deploy + pytest |
-| `make all-static`                        | All static checks (cpp-format, cpp-lint, python-format, python-lint, python-type) |
-| `make all-canister-native`               | Build all canisters as native executables             |
-| `make all-canister-deploy-local-pytest`  | Deploy canisters to a local icp network and run pytest |
-| `make python-format`                     | Format Python with black                              |
-| `make python-lint`                       | Lint Python with pylint                               |
-| `make python-type`                       | Type check Python with mypy (strict mode)             |
-| `make cpp-format`                        | Format C++ with clang-format from wasi-sdk            |
-| `make install-python`                    | Reinstall icpp-candid + icpp-pro in editable mode     |
-| `make pypi-build`                        | Build distribution packages                           |
+| Command                                 | Purpose                                                                           |
+|-----------------------------------------|-----------------------------------------------------------------------------------|
+| `make all-tests`                        | Run everything (CI only, never on the laptop, see Testing)                        |
+| `make all-static`                       | All static checks (cpp-format, cpp-lint, python-format, python-lint, python-type) |
+| `make all-canister-native`              | Build all canisters as native executables (CI; locally one canister, see below)   |
+| `make all-canister-deploy-local-pytest` | Deploy canisters locally and run pytest (CI; locally `CANISTERS=<name>`)          |
+| `make python-format`                    | Format Python with black                                                          |
+| `make python-lint`                      | Lint Python with pylint                                                           |
+| `make python-type`                      | Type check Python with mypy (strict mode)                                         |
+| `make cpp-format`                       | Format C++ with clang-format from wasi-sdk                                        |
+| `make install-python`                   | Reinstall icpp-candid + icpp-pro in editable mode                                 |
+| `make pypi-build`                       | Build distribution packages                                                       |
 
 ### Running a Single Canister Test
 
@@ -168,8 +168,10 @@ linter pins across icpp-pro, icpp-candid, icpp-demos, and llama_cpp_canister.
 **README-feature-guide.md is the canonical process** for planning,
 implementing, testing, and releasing features — including the
 backward-compatibility rule (additive only; canisters built with the previous
-release must upgrade as-is, enforced by `make upgrade-test`) and the tiered
-sibling-repo verification (`make siblings-verify-api` / `siblings-verify-full`).
+release must upgrade as-is, enforced by `make upgrade-test`) and the sibling
+verification, which runs in CI (`siblings-verify.yml`), never on the laptop.
+Reviews are defined once, in README.md's Contributing section; releases in
+README-release-guide.md.
 The skills `icpp-pro-new-feature`, `icpp-pro-verify-siblings`, and
 `icpp-pro-release` (`.claude/skills/`) wrap the ceremonies.
 

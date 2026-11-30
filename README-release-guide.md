@@ -6,7 +6,23 @@ We release icpp-pro via PyPI. Please read the [Packaging Python Projects](https:
 
 ## Setup
 
-Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), so you have a fully functioning environment where all the tests pass.
+Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), so you have a fully functioning environment where `make smoke-tests` passes (the full suite runs in CI).
+
+## Before you start: open items that change this process
+
+Read the maintainer's `todo/after-*.md` (git-ignored working notes; without
+them, ask the maintainer for the open items). Do, or raise with the
+maintainer, every item that changes how a release is made, before following
+the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
+move to CI, the item stayed in a todo file, and at the next release
+(2026-11-28) this guide's local run crashed the laptop twice.
+
+Heavy runs belong in CI. On the laptop the only release gate is
+`make upgrade-test`.
+
+The `gh` commands below watch the run that `gh workflow run` creates, from the
+URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
+`gh --version` (2.103 works) and upgrade first.
 
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
@@ -37,7 +53,17 @@ Push the version.py directly to `main` branch in GitHub, with commit message `x.
 
 - Make sure the CI/CD passes
 
-If all OK, then proceed with publishing the package.
+Right after the version bump, start everything that takes long, in parallel:
+the deep reviews, the fuzz run and the sibling verification (sections below).
+They must all pass on the exact commits that get tagged, so if a fix merges,
+run the fuzz run, the sibling verification and the upgrade test again on the
+new commits, and wait for their CI (`cicd-ubuntu`, `cicd-mac`,
+`cicd-wheel-test`) to pass. icpp-candid has no CI of its own: icpp-pro's CI
+tests it, and an icpp-candid-only fix does not start it, so start it on `main`:
+
+```bash
+ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); for id in $ids; do gh run watch -R icppWorld/icpp-pro $id; done
+```
 
 ## Deep reviews of the release
 
@@ -58,20 +84,23 @@ gh pr comment <PR number> --body "@coderabbitai full review"
 ```
 
 The PR is a draft into a branch other than `main`, so CodeRabbit skips it
-unless asked: the last command asks it. Then, on each review PR:
+unless asked: the last command asks it, once. Like every CodeRabbit review it
+does not block: when it is rate-limited, the release goes on without it.
+Then, on each review PR:
 
 - Ask the maintainer to run `/code-review ultra <PR number>`: it is billed, and
   only the maintainer can start it.
 - Run `/claude-security` "Scan changes" at high effort, from that repo on
-  `main`, after a `git fetch`. Write the tag out, since a slash command does
+  `main`, after a `git fetch`. The maintainer has accepted its time and token
+  cost for every release, so start it without asking, and do not leave its
+  confirmation question to time out. Write the tag out, since a slash command does
   not expand `$PREV`, e.g.
   `/claude-security scan changes --base origin/release-base/v7.1.0rc2 --effort high`.
 - Handle CodeRabbit's findings on the PR as well.
 
 Fix their findings like any other review's: on a feature branch, through a PR
-that merges before the release. Do these reviews before the builds, tests,
-upgrade test, sibling verification and fuzz run below: those must run on the
-exact commits that are tagged, so if a fix merges, run them on the new commits.
+that merges before the release; then re-run the gates on the new commits, as
+said above.
 
 After the release, close each review PR and delete its base branch. Do not use
 `gh pr close --delete-branch` here: the PR's head branch is `main`.
@@ -81,149 +110,21 @@ gh pr close <PR number>
 git push origin --delete "release-base/$PREV"
 ```
 
-## Build icpp-candid
+## What CI already tests
 
-```bash
-conda activate icpp-pro
+There is no manual wheel-install matrix. On the version-bump commit, CI runs:
 
-cd icpp-candid
-git checkout main
+- `cicd-wheel-test`: both wheels built and installed in a clean venv with only
+  the runtime dependencies, on Python 3.11, then `icpp --version` and every
+  command module imported. It does not run `icpp init` or a build from the
+  installed wheel, so a wheel that leaves out package data (the greet
+  template, the C++ headers) still passes it.
+- `cicd-ubuntu` and `cicd-mac`: the smoke tests (static checks, Python tests,
+  greet) on Python 3.11-3.13, and `make all-tests` on 3.14, on Linux, arm64
+  macOS and Intel macOS (where all-tests deploys only greet).
 
-make pypi-build
-```
-
-## Build icpp-pro
-
-```bash
-conda activate icpp-pro
-git checkout main
-
-make pypi-build
-```
-
-## Test icpp-pro & icpp-candid
-
-```bash
-# clean out previous installations
-rm -rf ~/.icpp
-
-# create a brand new python environment
-conda create --name test python=3.11  # Test for python=3.11-3.14
-conda activate test
-
-# Start fresh
-pip cache purge
-
-# Create a release-test folder as a sibling of icpp-pro and copy the wheels
-mkdir -p ../release-test/dist
-cp dist/* ../release-test/dist/
-cp icpp-candid/dist/* ../release-test/dist/
-cd ../release-test
-
-# Option 1: Everything from local wheels
-pip install dist/icpp_candid-x.y.z-py3-none-any.whl
-pip install dist/icpp_pro-x.y.z-py3-none-any.whl
-
-# Option 2: icpp-pro from local wheel & icpp-candid from PyPI
-# (only works once icpp-candid x.y.z is published - see "Tag & publish")
-pip install --no-cache dist/icpp_pro-x.y.z-py3-none-any.whl
-
-# Verify packages installed
-pip list
-icpp-candid        x.y.z
-icpp-pro           x.y.z
-
-# test: basics
-icpp
-icpp --help
-icpp --version
-
-# test: `greet` project
-icpp init
-cd greet
-# The demo scripts create & use their own `greet-testing` identity, and never
-# touch your machine-wide active identity. Nothing to set up here.
-
-# Capture the output - see "Verifying the demo scripts" below for why
-sh ./demo.sh       2>&1 | tee /tmp/release-demo.log
-sh ./demo-c++17.sh 2>&1 | tee /tmp/release-demo17.log
-
-# Cleanup
-cd ../..
-rm -rf release-test
-conda deactivate
-conda remove --name test --all
-```
-
-### Verifying the demo scripts
-
-**A clean exit from `demo.sh` does NOT mean the tests passed.** The demo scripts
-are plain `#!/bin/sh` with no `set -e`, so they run to completion even when a step
-fails, and their exit code only reflects the **last** command in the script (the
-native `mockic.exe` run) - not `pytest`, which ran much earlier. Scrolling past and
-seeing the script "finish" proves nothing.
-
-So check the pytest section explicitly. In each log, find:
-
-```
-============================= test session starts ==============================
-collected 10 items
-
-test/test_apis.py ..........                                             [100%]
-
-============================== 10 passed in 4.11s ==============================
-```
-
-Every character must be a `.`; an `F` or `E` is a failure. Then scan both logs for
-anything that slipped through:
-
-```bash
-grep -inE "[0-9]+ (failed|error)|FAILED |AssertionError|Traceback|no tests ran|collected 0" \
-     /tmp/release-demo.log /tmp/release-demo17.log
-```
-
-The only acceptable hits are `Error: network 'local' is not running` (the harmless
-`icp network stop` at the top of the script, before anything is running) and the
-native suite's own `- Failed   : 0`.
-
-### Definitive check: run pytest directly
-
-Better than reading logs - run `pytest` yourself and look at its exit code:
-
-```bash
-# from: release-test/greet
-export ICPP_PRO_TEST_IDENTITY=greet-testing   # created by demo.sh
-
-icp network stop; rm -rf .icp/cache; icp network start --background
-icp deploy --environment local --yes --identity $ICPP_PRO_TEST_IDENTITY
-
-pytest --network=local -q; echo "pytest exit code = $?"
-#  -> 10 passed / exit code = 0
-```
-
-Deploy with the same identity the tests run as - `test__greet_0_auth_ok` asserts
-on the caller's principal.
-
-Note `echo $?` must be its **own** statement. Piping pytest into `tail`/`grep` and
-then echoing `$?` reports the exit code of the *pipe*, not of pytest.
-
-### Negative control (recommended)
-
-A green suite only means something if the tests can actually fail. Confirm they are
-really talking to the deployed canister:
-
-```bash
-icp network stop
-pytest --network=local -q; echo "pytest exit code = $?"
-#  -> "The local network is not up" / "no tests ran" / exit code = 2
-
-# And that a missing identity is refused rather than guessed:
-env -u ICPP_PRO_TEST_IDENTITY pytest --network=local -q
-#  -> "ERROR: no test identity configured." / exit code = 2
-```
-
-If that still reports passes, the tests are not reaching the canister and the green
-run above was meaningless.
+Publishing builds the wheels again in `release.yml`; nothing is built for
+release on a laptop.
 
 ## Upgrade test (backward-compatibility gate)
 
@@ -239,30 +140,39 @@ make upgrade-test
 
 ## Verify the sibling repos
 
-Mandatory before tagging: icpp-docs build, icpp-demos test suite and
-llama_cpp_canister native tests, all against the dev install.
+Mandatory before tagging, and run in CI, never on the laptop (see
+README-feature-guide.md, Ceremony 4). The version-bump push to `main` starts
+it; watch the run of that commit:
 
 ```bash
-# from: icpp-pro
-make check-sibling-pins
-make siblings-verify-api
+gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
-The llama docker wasm leg (`make siblings-verify-full`, hours) runs
-after the llama_cpp_canister pin bump. Before the release, llama's docker
-build can only install the previous icpp-pro from PyPI (its `docker-compose.yml`
-pins the version), so it would not exercise the release at all.
+Every leg must pass on the icpp-pro and icpp-candid commits you are about to
+tag. A run resolves icpp-candid `main` when it starts, so it counts only if it
+started after the icpp-candid commit to tag reached `main`. When there is no
+such run (the icpp-pro push changed none of the workflow's paths, or a fix
+merged in icpp-candid only), start one and watch it; `gh workflow run` prints
+the URL of the run it creates:
+
+```bash
+gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2)
+```
+
+Run `make check-sibling-pins` before tagging: every line must pass except the
+icpp-demos and llama_cpp_canister pins, which are bumped after the release
+(Follow up steps). It reads the clones next to icpp-pro: clone or pull
+icpp-demos, llama_cpp_canister and icpp-binaryen first.
 
 ## Fuzz the release candidate
 
-Mandatory before tagging. On every push, CI fuzzes the Candid decoder & encoder
+Mandatory before tagging; start it right after the version bump. On every push, CI fuzzes the Candid decoder & encoder
 for a minute per target. A release gets an hour per target, about 3.5 hours in
 total, from the manually triggered `fuzz` workflow:
 
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
-gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600
-gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch -R icppWorld/icpp-pro $(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2)
 ```
 
 It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
@@ -277,11 +187,16 @@ printed by the run's `versions` step in the release notes.
 
 ## Tag & publish
 
-**Prerequisite: do not tag until the `fuzz` workflow has passed with
-`seconds=3600` on the exact icpp-pro and icpp-candid commits you are about to
-tag.** It is started by hand and nothing starts it for you; see
-[Fuzz the release candidate](#fuzz-the-release-candidate). The commits are in
-the run's `versions` step. To find the run:
+**Prerequisite: do not tag until, on the exact icpp-pro and icpp-candid commits
+you are about to tag, the `fuzz` workflow has passed with `seconds=3600`,
+`siblings-verify` has passed (see
+[Verify the sibling repos](#verify-the-sibling-repos) for which run counts),
+`make upgrade-test` has passed, icpp-pro's CI is green on a run that started
+after the icpp-candid commit to tag reached `main` (icpp-candid has no CI of its
+own), and `make check-sibling-pins` passes but for the sibling pins.** The fuzz run is
+started by hand and nothing starts it for you; see
+[Fuzz the release candidate](#fuzz-the-release-candidate). The fuzzed commits
+are in its `versions` step. To find the run:
 
 ```bash
 gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --branch main --status success --limit 1
@@ -307,8 +222,10 @@ git push origin vx.y.z
 Watch the run to completion — **a red leg means nothing was published**:
 
 ```bash
-gh run watch -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
+
+The run of the tag takes a few seconds to show up in `gh run list`.
 
 Confirm it is really on PyPI before continuing:
 
@@ -356,17 +273,20 @@ deployments" on the run's page.
   ```
   make greet-deploy-ic
   ```
-- Bump the sibling version pins to the released version, then verify with
-  `make check-sibling-pins` until green:
-  - `icpp-demos/requirements.txt` — `icpp-pro>=X.Y.Z`
-  - `llama_cpp_canister/requirements.txt` — `icpp-pro==X.Y.Z` **and**
-    `llama_cpp_canister/docker/docker-compose.yml` — both the
+- Bump the sibling version pins to the released version:
+  - `icpp-demos/requirements.txt` — `icpp-pro>=X.Y.Z`, through an icpp-demos PR.
+  - llama_cpp_canister and email-canister bump their own pins: hand each the
+    bump through its `_handoff/`. For llama that is `requirements.txt`
+    (`icpp-pro==X.Y.Z`) and `docker/docker-compose.yml` (the
     `icpp: &icpp "X.Y.Z"` anchor and the
-    `name: &base_name "llama-cpp-canister-build:icpp-X.Y.Z"` literal.
-    The wasm hash changes with an icpp-pro bump: follow the llama repo's own
-    release process (`.claude/skills/llama_cpp_canister-release`).
-    With the pin bumped, run the docker wasm leg against the published release:
-    `make siblings-verify-full` (from icpp-pro; hours).
+    `name: &base_name "llama-cpp-canister-build:icpp-X.Y.Z"` literal). The wasm
+    hash changes with an icpp-pro bump: llama's own release process
+    (`.claude/skills/llama_cpp_canister-release`) rebuilds and tests its docker
+    wasm against the published release; never run that docker leg from here.
+    `make check-sibling-pins` does not read email-canister's pin: the Result
+    of its handoff confirms that bump.
+  - `make check-sibling-pins` is green once the icpp-demos pin and llama's bump
+    have merged and your sibling clones are pulled.
 - Release new docs (the `icpp-docs` repo):
   - Update the version label in `mkdocs.yml` nav, `docs/index.md`, and add the
     release to `docs/release-notes.md`

@@ -164,7 +164,7 @@ all-canister-native:
 #
 # The sibling repos live next to icpp-pro, as prescribed by
 # README-contributors-guide.md. Override when your layout differs, e.g.
-# `make siblings-verify-api SIBLING_ICPP_DEMOS=~/work/icpp-demos`.
+# `make siblings-verify-docs SIBLING_ICPP_DOCS=~/work/icpp-docs`.
 SIBLING_ICPP_DEMOS ?= ../icpp-demos
 SIBLING_ICPP_DOCS ?= ../icpp-docs
 SIBLING_LLAMA_CPP_CANISTER ?= ../llama_cpp_canister
@@ -236,10 +236,13 @@ upgrade-test-llama: icpp-pro-test-identity
 verify-dev-install:
 	@python -m scripts.verify_dev_install
 
-# The tier to run after changes to the public surface (headers, IC_API,
-# conftest_base, smoketest): cheap docs build, the demos suite, and the
-# llama_cpp_canister native tests. The three are independent, so they run in
-# parallel: the gate takes as long as the slowest (llama), not their sum.
+# No CI job runs this target, and it is never for a laptop: together the
+# three legs start dozens of clang processes and a local network per demo
+# canister, which crashed a laptop twice (2026-11-28). CI runs the docs and
+# demos legs as separate jobs of siblings-verify.yml; the llama leg is not in
+# CI yet (README-feature-guide.md, Ceremony 4). The docs build, the demos
+# suite and the llama_cpp_canister native tests are independent, so they run
+# in parallel.
 .PHONY: siblings-verify-api
 siblings-verify-api:
 	$(MAKE) -j3 siblings-verify-docs siblings-verify-demos siblings-verify-llama
@@ -270,8 +273,9 @@ siblings-verify-llama: verify-dev-install
 	$(call sibling_step,llama_cpp_canister,$(SIBLING_LLAMA_CPP_CANISTER),test-llm-native)
 
 # Everything above plus the wasm-hash-sensitive llama_cpp_canister docker
-# build & prebuilt-wasm test (heavy: docker + models). Run it after a release,
-# once llama's pin is bumped: its docker build installs icpp-pro from PyPI.
+# build & prebuilt-wasm test (heavy: docker + models, hours). Not for a
+# laptop either; at release time llama_cpp_canister's own release process runs
+# its docker leg against the published icpp-pro.
 .PHONY: siblings-verify-full
 siblings-verify-full: siblings-verify-api
 	$(MAKE) -C $(SIBLING_LLAMA_CPP_CANISTER) docker-build-wasm test-llm-wasm-prebuilt

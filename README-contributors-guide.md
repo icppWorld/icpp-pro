@@ -68,7 +68,7 @@ make install-python-w-llama_cpp_canister
 # Verify all packages are correctly installed in editable mode.
 # Do not skip this: each sibling's requirements.txt pins icpp-pro from PyPI, so
 # a hand-installed requirements file can replace the editable install with a
-# released wheel - after which the sibling verification tiers silently test the
+# released wheel - after which the sibling verification targets silently test the
 # RELEASED icpp-pro instead of your working tree.
 make verify-dev-install
 #  -> ✅ dev install verified: icpp-pro & icpp-candid are this working tree
@@ -161,8 +161,9 @@ export ICPP_PRO_TEST_IDENTITY=icpp-pro-testing
 pytest -vv --network=local
 ```
 
-Use `make all-canister-deploy-local-pytest ICPP_PRO_TEST_IDENTITY=<name>` to
-run the whole suite as a different identity.
+Use `make all-canister-deploy-local-pytest CANISTERS=<canister> ICPP_PRO_TEST_IDENTITY=<name>`
+to run a canister's tests as a different identity. Without `CANISTERS` it
+deploys every test canister: CI does that, never a laptop.
 
 
 
@@ -217,8 +218,11 @@ export PATH="$HOME/miniconda3/envs/icpp-pro/bin:$PATH"
 You can verify that your setup is complete by running:
 
 ```bash
-make all-tests
+make smoke-tests
 ```
+
+The full suite (`make all-tests`) builds and deploys every test canister; CI
+runs it on every icpp-pro push that changes code, so do not run it on a laptop.
 
 ## Development in VS Code
 

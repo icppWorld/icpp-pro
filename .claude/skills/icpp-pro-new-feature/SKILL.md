@@ -42,16 +42,19 @@ Create the same branch in a sibling repo only at the moment it needs a change.
 
 ```bash
 make all-static
-cd test/canisters/<touched> && icpp build-native && icpp run-native
-cd test/canisters/<touched> && icpp build-wasm
+(cd test/canisters/<touched> && icpp build-native && icpp run-native)
+(cd test/canisters/<touched> && icpp build-wasm)
 make upgrade-test       # when deployed state / wire format could be affected
 ```
 
 Do not run `make all-tests` locally: CI runs it (on Python 3.14 for each OS) on
 every push to the PR that changes code, and must be green before merge.
 
-Then run the sibling tier that matches the change — see the
-`icpp-pro-verify-siblings` skill.
+The sibling repos are verified in CI by `siblings-verify` on the same push;
+see the `icpp-pro-verify-siblings` skill. Never run them as a whole locally.
+icpp-candid has no CI of its own: for a change there, start icpp-pro's CI and
+`siblings-verify` on icpp-pro's branch of the same name (README.md,
+Contributing); no red CI on an icpp-candid PR means nothing ran.
 
 ## 4. Track & commit (guide Ceremony 6)
 
@@ -66,15 +69,11 @@ Then run the sibling tier that matches the change — see the
 - Commit per repo on the shared `feature/<slug>` branch: single-line message,
   no trailers, no `--no-verify`. Push only when the user asks.
 - PRs: one per changed repo from the same branch name, cross-referencing the
-  icpp-pro PR. Merge order: icpp-pro → icpp-demos → icpp-docs →
-  llama_cpp_canister.
-- Before each push to a PR: the local reviews of the README's Contributing
-  section (`/simplify` first on a larger change, then
-  `coderabbit review --base main --agent`, `/code-review`, `/security-review`).
-  After each push, on a public repo: CodeRabbit's GitHub findings with
-  `/coderabbit:autofix` — fix or rebut with reasoning before the maintainer
-  reviews. CodeRabbit takes a few minutes: wait for its review before calling
-  the PR clean. Never silence a finding by disabling CodeRabbit or editing its
-  configuration.
+  icpp-pro PR. Merge them in the order of the guide's Branching & PRs
+  (icpp-candid first), then re-run `siblings-verify` on `main` and watch it
+  (the guide has the command).
+- Reviews: as defined in the README's Contributing section (the only place
+  they are defined). CodeRabbit's GitHub findings go through
+  `/coderabbit:autofix`; it never blocks a merge.
 - Every PR needs a manual approval from the maintainer before merging.
   Never merge a PR yourself — ask the user for the approval and wait for it.

@@ -82,8 +82,8 @@ jobs:
         run: |
           python -m venv /tmp/clean
           /tmp/clean/bin/pip install --upgrade pip
-          # Install icpp-candid from the local wheel so the >=X.Y.Z
-          # constraint in icpp-pro's pyproject.toml resolves before the
+          # Install icpp-candid from the local wheel so the ==X.Y.Z
+          # pin in icpp-pro's pyproject.toml resolves before the
           # version is published to PyPI.
           /tmp/clean/bin/pip install icpp-candid/dist/icpp_candid-*.whl
           /tmp/clean/bin/pip install dist/icpp_pro-*.whl
@@ -103,6 +103,7 @@ jobs:
               commands_init,
               commands_install_wasi_sdk,
               commands_install_rust,
+              commands_run_native,
           )
           print('all command modules imported cleanly')
           "

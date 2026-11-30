@@ -55,27 +55,26 @@ what makes cross-repo work trackable and the PRs easy to relate.
   preemptively in repos the feature does not touch.
 - One PR per repo, all from the same branch name. Cross-reference the icpp-pro
   PR from each sibling PR.
-- **Every push to a PR is reviewed, before and after.** Before each push, run
-  the reviews of the README's [Contributing](README.md#contributing) section
-  on the branch: `/simplify` first on a larger change, then
-  `coderabbit review --base main --agent`, `/code-review` and
-  `/security-review`, each until nothing is left to address. After each push
-  to a public repo, CodeRabbit reviews the PR on GitHub as well (on a private
-  repo, such as icpp-docs, it posts only a summary). Wait for its review, a few
-  minutes after the push, then handle its findings with
-  `/coderabbit:autofix`. Never silence a finding by disabling CodeRabbit or
-  editing its configuration. Fix the legitimate ones on the same branch and re-run
-  the tests each fix touches; give the reasoning for anything assessed as a
-  false positive; put a real finding that is out of scope on the roadmap in
-  `todo/` or in a GitHub issue. The PR lists each review's findings and what
-  was done. A PR is ready for the maintainer only when no finding is left
-  unaddressed.
+- **Every push to a PR is reviewed** with the reviews of the README's
+  [Contributing](README.md#contributing) section, which is the one place they
+  are defined. Handle CodeRabbit's GitHub findings with `/coderabbit:autofix`;
+  never silence a finding by disabling CodeRabbit or editing its
+  configuration. Fix the legitimate findings of any review on the same branch
+  and re-run the tests each fix touches; give the reasoning for anything
+  assessed as a false positive; put a real finding that is out of scope on the
+  roadmap in `todo/` or in a GitHub issue. The PR lists each review's findings
+  and what was done. A PR is ready for the maintainer only when no finding is
+  left unaddressed.
 - **Every PR requires a manual approval by the maintainer before merging** —
   no self-merges, no auto-merge, in every repo. An AI agent never merges a PR
   on its own; it asks and waits for the approval.
-- Merge order: **icpp-pro first** (the siblings build against it), then
-  icpp-demos, then icpp-docs (its includes read the other two), then
-  llama_cpp_canister.
+- Merge order, back to back: **icpp-candid first** (icpp-pro's CI on `main`
+  builds against icpp-candid `main`), then icpp-pro (the siblings build against
+  it), then icpp-demos, then icpp-docs (its includes read the other two), then
+  llama_cpp_canister and email-canister. The `siblings-verify` run of
+  icpp-pro's merge still tests the siblings' old `main`: after the last sibling
+  merges, run it again and watch it:
+  `gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
 - Exception: the release ceremony pushes the version-bump commit directly to
   `main`, as prescribed by README-release-guide.md.
 
@@ -125,8 +124,8 @@ conda activate icpp-pro
 make all-static                  # clang-format + black + pylint + mypy
 make install-didc                # once: the native tests in Candid text run didc
 # targeted, for the canisters you touched:
-cd test/canisters/<canister> && icpp build-native && icpp run-native
-cd test/canisters/<canister> && icpp build-wasm
+(cd test/canisters/<canister> && icpp build-native && icpp run-native)
+(cd test/canisters/<canister> && icpp build-wasm)
 ```
 
 The full suite (`make all-tests`) runs in CI, not on the laptop: it builds and
@@ -142,13 +141,15 @@ wire format, and always at release:
 make upgrade-test
 ```
 
-This runs the same flow against two canisters:
+This runs the same flow against two canisters, `canister_upgrade` twice:
 
 - `test/canisters/canister_upgrade` (`make upgrade-test-canister-upgrade`):
   its `canister_pre_upgrade` & `canister_post_upgrade` construct an IC_API and
   count their runs, so the **released** wasm's pre_upgrade runs on a real
   replica. The tests assert the counts: an upgrade that was skipped fails
-  instead of passing.
+  instead of passing. `make upgrade-test-canister-upgrade-from-rc2` does the
+  same from 7.0.0rc2, the last release on stable-fs 0.5.1, whose files have
+  4 KiB V1 chunks.
 - `../icpp-demos/canisters/files` (`make upgrade-test-demos-files`): built
   with the **released** icpp-pro from PyPI, runs its full pytest (which writes
   state), rebuilds the same source with the **dev** tree, upgrades the
@@ -160,8 +161,9 @@ has a `test/test_after_upgrade.py` and runs those tests. Options:
 `python -m scripts.upgrade_test --canister-dir <dir> --released-version X.Y.Z
 --pytest-before "<cmd>" --pytest-after "<cmd>"`.
 
-For changes to IC_API / core headers, also run the same gate against the
-heaviest downstream consumer:
+For changes to IC_API / core headers, the same gate can run against the
+heaviest downstream consumer. It builds and deploys llama_cpp_canister twice,
+so run it only with the maintainer's OK, and never next to another heavy run:
 
 ```bash
 make upgrade-test-llama
@@ -173,62 +175,82 @@ memory status, access control), upgrades in place with the dev tree, and
 re-runs the suite. Model-level verification stays with llama's own docker/CI
 path.
 
-## Ceremony 4 — Verify siblings (tiered)
+## Ceremony 4 — Verify siblings (in CI)
 
-| What changed                                                | What to run                     |
-|-------------------------------------------------------------|---------------------------------|
-| Internal only (no public header / API / build change)       | nothing beyond Ceremony 3       |
-| Public surface: headers, `IC_API`, `conftest_base`, `smoketest` | `make siblings-verify-api`  |
-| Build machinery, toolchain versions, anything wasm-affecting | `make siblings-verify-api` **plus** `make -C ../llama_cpp_canister docker-build-wasm test-llm-wasm-prebuilt` |
-| Release (before tagging)                                     | `make siblings-verify-api`      |
+The sibling repos are verified in CI by `.github/workflows/siblings-verify.yml`,
+never on a laptop. Locally, the legs together start dozens of clang processes
+and a local network per demo canister; on 2026-11-28 that crashed the
+maintainer's laptop twice. Each leg runs on its own runner, in parallel, so the
+check takes as long as its slowest leg (~30 min, the demos):
 
-`make siblings-verify-api` = icpp-docs `mkdocs-build` (cheap — a moved include
-marker fails loudly) + icpp-demos `all-tests` + llama_cpp_canister
-`test-llm-native`, run in parallel; each writes its output to
-`.siblings-verify-logs/<repo>.log`, and a failed one prints the end of its log.
-`make siblings-verify-full` adds the wasm-hash-sensitive
-llama docker build + prebuilt-wasm pytest (heavy: docker + models). It runs
-after the llama_cpp_canister pin bump. Before the release, llama's docker
-build can only install the previous icpp-pro from PyPI (its `docker-compose.yml`
-pins the version), so it would not exercise the release at all.
+| Leg   | Runs                                                                                   |
+|-------|----------------------------------------------------------------------------------------|
+| docs  | icpp-docs' strict `make mkdocs-build`: a moved `// docs start:` marker fails it        |
+| demos | icpp-demos' own `verify-dev.yml`: every demo canister, native and deployed (`JOBS=3`)  |
 
-Host caveat: llama's `test-llm-native` needs an x86_64 host (its `icpp.toml`
-hard-codes ggml `arch/x86/` sources — see the note there). On an arm64 Mac
-that leg fails at link time; rely on llama's CI (which runs it) or its docker
-path for that repo, and treat docs + demos as the local tier.
+The llama_cpp_canister native leg and the email-canister leg are added once
+their own workflows accept the refs (`workflow_call`).
+
+- **When it runs:** on every branch push that changes `src/`, `Makefile`,
+  `scripts/`, `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
+  `.github/actions/` or the workflow, so a PR gets it next to the main CI.
+  icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
+  CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
+  Contributing). By hand, e.g. on `main` after a sibling merges, and watched:
+  `gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
+- **Which sibling commits:** each sibling's branch of the same name when one
+  exists, else `main` (see Branching & PRs). Push the sibling's branch before
+  icpp-pro's, or re-run: the refs are resolved when the run starts. A dispatch
+  can override each ref (`-f icpp-demos-ref=<ref>`, `-f icpp-docs-ref=<ref>`,
+  `-f icpp-candid-ref=<ref>`).
+- **A change in a sibling only:** icpp-pro has no branch of that name, so run
+  it on `main` with an override for each sibling that has the branch, e.g.
+  `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`. Such a
+  run has its own concurrency group: it neither waits behind nor cancels the
+  runs of `main`. The demos leg always runs icpp-demos' `verify-dev.yml` from
+  its `main`, so a change to that workflow itself runs only after it merges.
+- **What it does not cover:** llama's docker wasm build. It installs icpp-pro
+  from PyPI at the version its `docker-compose.yml` pins, so it can only test a
+  published release: it is part of llama_cpp_canister's own release process,
+  after its pin bump.
+- **Locally,** run at most one sibling at a time, at low parallelism, and only
+  when a CI log does not explain a failure: e.g.
+  `make siblings-verify-docs` (seconds), or one demo canister by hand. Never
+  `make siblings-verify-api` or `siblings-verify-full` as a whole.
 
 Each sibling manages its own test identity (`icpp-demos-testing`,
 `llama-cpp-testing`); nothing ever touches the machine-wide active identity.
 
-### The environment these tiers run in
+### The environment the sibling targets run in
 
-**This is load-bearing, not housekeeping.** `siblings-verify-api` shells out to
-the sibling repos, and each one runs whatever `icpp` is on the `PATH`. The tier
-only tells you something about the code you are developing if the environment
-is running an **editable install of this working tree**.
+**This is load-bearing, not housekeeping.** The `siblings-verify-*` targets (CI
+runs `siblings-verify-demos`) shell out to the sibling repos, and each one runs
+whatever `icpp` is on the `PATH`. A leg only tells you something about the code
+you are developing if the environment is running an **editable install of this
+working tree**.
 
 It is easy for it not to be. Every sibling's `requirements.txt` pins icpp-pro
 from PyPI:
 
-| Sibling            | Pin                  | Effect on an editable dev install              |
-|--------------------|----------------------|------------------------------------------------|
-| icpp-demos         | `icpp-pro>=X.Y.Z`    | harmless while the dev version satisfies it    |
+| Sibling            | Pin                  | Effect on an editable dev install                 |
+|--------------------|----------------------|---------------------------------------------------|
+| icpp-demos         | `icpp-pro>=X.Y.Z`    | harmless while the dev version satisfies it       |
 | llama_cpp_canister | `icpp-pro==X.Y.Z`    | **replaces it** unless the versions match exactly |
 
 So the order of installation decides what gets tested. The
 `install-python-w-*` targets install the sibling's `requirements.txt` **first**
 and let the editable install overwrite it afterwards; they then run
 `make verify-dev-install`, which asserts `icpp` and `icpp_candid` import from
-this tree. `siblings-verify-api` depends on that check, so a clobbered
+this tree. Every `siblings-verify-*` target depends on that check, so a clobbered
 environment fails loudly instead of quietly verifying the released icpp-pro.
 
-Pick the env for the tier, per README-contributors-guide.md:
+Pick the env, per README-contributors-guide.md:
 
-| Tier                                   | conda env                     | Prepare with                                 |
-|----------------------------------------|-------------------------------|----------------------------------------------|
-| Ceremony 3 (icpp-pro's own tests)      | `icpp-pro`                    | `make install-python`                        |
-| `siblings-verify-api` (docs + demos)   | `icpp-pro-w-demos`            | `make install-python-w-demos`                |
-| llama legs, `make upgrade-test-llama`  | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister` |
+| Use                                   | conda env                       | Prepare with                                 |
+|---------------------------------------|---------------------------------|----------------------------------------------|
+| Ceremony 3 (icpp-pro's own tests)     | `icpp-pro`                      | `make install-python`                        |
+| `siblings-verify-docs` / `-demos`     | `icpp-pro-w-demos`              | `make install-python-w-demos`                |
+| llama legs, `make upgrade-test-llama` | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister`   |
 
 If you ever hand-install a sibling's requirements, re-run
 `make verify-dev-install` before trusting the result.
@@ -269,26 +291,14 @@ For every user-facing capability:
    `feature/<slug>` branch (see Branching & PRs). Push only when the
    maintainer says so.
 5. PRs: one per changed repo from the same branch name, cross-referencing the
-   icpp-pro PR; merge icpp-pro first, llama_cpp_canister last.
-6. Reviews: the local reviews before each push, and CodeRabbit's GitHub
-   findings after it with `/coderabbit:autofix` (see Branching & PRs) — fix or
-   rebut with reasoning, re-run the affected tests for any fix, push to the
-   same branch.
+   icpp-pro PR; merge them in the order of Branching & PRs (icpp-candid
+   first).
+6. Reviews: as in Branching & PRs, which points to the README's
+   Contributing section.
 7. Every PR needs a manual maintainer approval before it merges (see
    Branching & PRs).
 
 ## Ceremony 7 — Release
 
-Follow [README-release-guide.md](README-release-guide.md) end to end. The
-gates added by this guide:
-
-- `make check-sibling-pins` — before and after the sibling pin bumps.
-- `make upgrade-test` — the released → release-candidate upgrade must be clean.
-- `make siblings-verify-api` — the trio against the dev install, mandatory.
-- The deep reviews of the release: `/code-review ultra` and `/claude-security`
-  "Scan changes", on a review PR of everything since the previous tag.
-- `make siblings-verify-full` — after the llama pin bump; its Docker /
-  prebuilt-WASM leg checks the published release.
-- Sibling pin bumps (exact locations are in the release guide follow-ups):
-  icpp-demos `requirements.txt`, llama_cpp_canister `requirements.txt` +
-  `docker/docker-compose.yml` (two spots), icpp-docs version labels.
+Follow [README-release-guide.md](README-release-guide.md) end to end: it holds
+the release gates and the follow-ups, including the sibling pin bumps.

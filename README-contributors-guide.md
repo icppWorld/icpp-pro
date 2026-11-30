@@ -222,7 +222,7 @@ make smoke-tests
 ```
 
 The full suite (`make all-tests`) builds and deploys every test canister; CI
-runs it on every push to a pull request, so do not run it on a laptop.
+runs it on every icpp-pro push that changes code, so do not run it on a laptop.
 
 ## Development in VS Code
 

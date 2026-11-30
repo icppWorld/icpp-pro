@@ -54,8 +54,9 @@ The source code is open source and available at:
   icpp-pro push that changes its source, scripts or build files. icpp-candid
   has no CI of its own: for an icpp-candid change, push icpp-pro's branch of
   the same name and start `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and
-  `siblings-verify` on it
-  (`gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch>`).
+  `siblings-verify` on it, and watch each run:
+  `gh run watch -R icppWorld/icpp-pro $(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
+  Until they pass, the icpp-candid pull request has not been tested.
 - Nothing heavier than the affected canisters runs on a laptop, except the
   upgrade gate (`make upgrade-test`).
 - CodeRabbit on GitHub reviews each pull request when it opens. Each of its

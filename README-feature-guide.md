@@ -73,8 +73,8 @@ what makes cross-repo work trackable and the PRs easy to relate.
   it), then icpp-demos, then icpp-docs (its includes read the other two), then
   llama_cpp_canister and email-canister. The `siblings-verify` run of
   icpp-pro's merge still tests the siblings' old `main`: after the last sibling
-  merges, run it again with
-  `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main`.
+  merges, run it again and watch it:
+  `gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
 - Exception: the release ceremony pushes the version-bump commit directly to
   `main`, as prescribed by README-release-guide.md.
 
@@ -141,13 +141,15 @@ wire format, and always at release:
 make upgrade-test
 ```
 
-This runs the same flow against two canisters:
+This runs the same flow against two canisters, `canister_upgrade` twice:
 
 - `test/canisters/canister_upgrade` (`make upgrade-test-canister-upgrade`):
   its `canister_pre_upgrade` & `canister_post_upgrade` construct an IC_API and
   count their runs, so the **released** wasm's pre_upgrade runs on a real
   replica. The tests assert the counts: an upgrade that was skipped fails
-  instead of passing.
+  instead of passing. `make upgrade-test-canister-upgrade-from-rc2` does the
+  same from 7.0.0rc2, the last release on stable-fs 0.5.1, whose files have
+  4 KiB V1 chunks.
 - `../icpp-demos/canisters/files` (`make upgrade-test-demos-files`): built
   with the **released** icpp-pro from PyPI, runs its full pytest (which writes
   state), rebuilds the same source with the **dev** tree, upgrades the
@@ -194,8 +196,8 @@ their own workflows accept the refs (`workflow_call`).
   `.github/actions/` or the workflow, so a PR gets it next to the main CI.
   icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
   CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
-  Contributing). By hand, e.g. on `main` after a sibling merges:
-  `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main`.
+  Contributing). By hand, e.g. on `main` after a sibling merges, and watched:
+  `gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
 - **Which sibling commits:** each sibling's branch of the same name when one
   exists, else `main` (see Branching & PRs). Push the sibling's branch before
   icpp-pro's, or re-run: the refs are resolved when the run starts. A dispatch

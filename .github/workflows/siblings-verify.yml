@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       icpp-candid-ref:
-        description: icpp-candid ref (default - the same-named branch or tag, else main)
+        description: icpp-candid ref (default - the same-named branch, else main; on a tag, icpp-candid's tag)
         required: false
         default: ""
       icpp-demos-ref:
@@ -71,6 +71,7 @@ jobs:
         with:
           repository: icppWorld/icpp-candid
           override: ${{ inputs.icpp-candid-ref }}
+          require-tag: "true"
 
       - id: icpp-demos
         uses: ./.github/actions/same-named-ref

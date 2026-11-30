@@ -4,9 +4,8 @@ description: >
   tag of the same name when one exists, else main. A change that spans repos
   uses one branch name in each (README-feature-guide.md), so CI tests them
   together instead of failing until the sibling's PR merges; a release tag
-  (v7.2.0) needs the sibling's tag of that name, and fails without it. The ref
-  is resolved when the run starts: push the sibling's branch before
-  icpp-pro's, or re-run.
+  (v7.2.0) finds the sibling's tag of that name. The ref is resolved when the
+  run starts: push the sibling's branch before icpp-pro's, or re-run.
 
 inputs:
   repository:
@@ -16,6 +15,13 @@ inputs:
     description: An explicit ref, which wins when set
     required: false
     default: ""
+  require-tag:
+    description: >
+      "true" for a sibling tagged in lockstep with icpp-pro (icpp-candid): a
+      tag run without the sibling's tag of that name fails, rather than test
+      the wrong pair
+    required: false
+    default: "false"
 
 outputs:
   ref:
@@ -30,6 +36,7 @@ runs:
       env:
         REPOSITORY: ${{ inputs.repository }}
         OVERRIDE: ${{ inputs.override }}
+        REQUIRE_TAG: ${{ inputs.require-tag }}
         NAME: ${{ github.ref_name }}
         # A tag run looks for the sibling's tag, a branch run for its branch:
         # the full ref, so checkout never takes a branch for a tag of that name
@@ -40,29 +47,26 @@ runs:
         if [ -n "$OVERRIDE" ]; then
           ref="$OVERRIDE"
         elif [ "$NAME" != "main" ]; then
+          want="refs/$KIND/$NAME"
           # ls-remote: 0 found, 2 not found, anything else is an error. An
           # error must fail the run: falling back to main would test the
           # wrong pair and say nothing. Retried, for a transient network error.
-          # Its pattern also matches deeper refs ending in the name, so the
-          # output is compared with the exact ref.
-          want="refs/$KIND/$NAME"
           for attempt in 1 2 3; do
             status=0
             refs=$(git ls-remote --exit-code "https://github.com/$REPOSITORY" "$want") || status=$?
-            if [ "$status" -eq 0 ] && ! printf '%s\n' "$refs" | cut -f2 | grep -qxF "$want"; then
-              status=2
-            fi
             [ "$status" -eq 0 ] || [ "$status" -eq 2 ] && break
             echo "git ls-remote $REPOSITORY failed (exit $status), attempt $attempt"
             [ "$attempt" -lt 3 ] && sleep 10
           done
-          case "$status" in
-            0) ref="$want" ;;
-            # The tags are pushed in lockstep (README-release-guide.md), so a
-            # tag run without the sibling's tag would test the wrong pair
-            2) if [ "$KIND" = tags ]; then echo "::error::$REPOSITORY has no tag $NAME"; exit 1; fi ;;
-            *) echo "::error::cannot list the refs of $REPOSITORY"; exit 1 ;;
-          esac
+          [ "$status" -eq 0 ] || [ "$status" -eq 2 ] || { echo "::error::cannot list the refs of $REPOSITORY"; exit 1; }
+          # The pattern also matches deeper refs ending in the name: only an
+          # exact line counts
+          if [ "$status" -eq 0 ] && [[ $'\n'"$refs"$'\n' == *$'\t'"$want"$'\n'* ]]; then
+            ref="$want"
+          elif [ "$KIND" = tags ] && [ "$REQUIRE_TAG" = true ]; then
+            echo "::error::$REPOSITORY has no tag $NAME (tags are pushed in lockstep, README-release-guide.md)"
+            exit 1
+          fi
         fi
         echo "$REPOSITORY ref: $ref"
         echo "ref=$ref" >> "$GITHUB_OUTPUT"

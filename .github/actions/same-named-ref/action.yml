@@ -4,9 +4,9 @@ description: >
   tag of the same name when one exists, else main. A change that spans repos
   uses one branch name in each (README-feature-guide.md), so CI tests them
   together instead of failing until the sibling's PR merges; a release tag
-  (v7.2.0) finds the sibling's tag of that name; without one, it fails with
-  require-tag and uses main otherwise. The ref is resolved when the run
-  starts: push the sibling's branch before icpp-pro's, or re-run.
+  (v7.2.0) finds the sibling's tag of that name. Without that tag, the run
+  fails when require-tag is "true", else it uses main. The ref is resolved
+  when the run starts: push the sibling's branch before icpp-pro's, or re-run.
 
 inputs:
   repository:
@@ -45,8 +45,8 @@ runs:
       run: |
         set -euo pipefail
         case "$REQUIRE_TAG" in
-          true | false) ;;
-          *) echo "::error::require-tag must be \"true\" or \"false\", not \"$REQUIRE_TAG\""; exit 1 ;;
+          true | false | "") ;;
+          *) echo "::error::require-tag must be \"true\" or \"false\""; exit 1 ;;
         esac
         ref=main
         if [ -n "$OVERRIDE" ]; then
@@ -56,12 +56,16 @@ runs:
           # ls-remote: 0 found, 2 not found, anything else is an error. An
           # error must fail the run: falling back to main would test the
           # wrong pair and say nothing. Retried, for a transient network error.
-          for attempt in 1 2 3; do
+          tries=3
+          for ((attempt = 1; ; attempt++)); do
             status=0
             refs=$(git ls-remote --exit-code "https://github.com/$REPOSITORY" "$want") || status=$?
             case "$status" in 0 | 2) break ;; esac
-            echo "git ls-remote $REPOSITORY failed (exit $status), attempt $attempt"
-            if [ "$attempt" -eq 3 ]; then echo "::error::cannot list the refs of $REPOSITORY"; exit 1; fi
+            if [ "$attempt" -ge "$tries" ]; then
+              echo "::error::cannot list the refs of $REPOSITORY (git ls-remote exit $status, $tries attempts)"
+              exit 1
+            fi
+            echo "git ls-remote $REPOSITORY failed (exit $status), retrying"
             sleep 10
           done
           # The pattern also matches deeper refs ending in the name: only an

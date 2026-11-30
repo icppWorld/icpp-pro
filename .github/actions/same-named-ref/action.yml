@@ -4,8 +4,9 @@ description: >
   tag of the same name when one exists, else main. A change that spans repos
   uses one branch name in each (README-feature-guide.md), so CI tests them
   together instead of failing until the sibling's PR merges; a release tag
-  (v7.2.0) finds the sibling's tag of that name. The ref is resolved when the
-  run starts: push the sibling's branch before icpp-pro's, or re-run.
+  (v7.2.0) needs the sibling's tag of that name, and fails without it. The ref
+  is resolved when the run starts: push the sibling's branch before
+  icpp-pro's, or re-run.
 
 inputs:
   repository:
@@ -42,16 +43,24 @@ runs:
           # ls-remote: 0 found, 2 not found, anything else is an error. An
           # error must fail the run: falling back to main would test the
           # wrong pair and say nothing. Retried, for a transient network error.
+          # Its pattern also matches deeper refs ending in the name, so the
+          # output is compared with the exact ref.
+          want="refs/$KIND/$NAME"
           for attempt in 1 2 3; do
             status=0
-            git ls-remote --exit-code "https://github.com/$REPOSITORY" "refs/$KIND/$NAME" > /dev/null || status=$?
+            refs=$(git ls-remote --exit-code "https://github.com/$REPOSITORY" "$want") || status=$?
+            if [ "$status" -eq 0 ] && ! printf '%s\n' "$refs" | cut -f2 | grep -qxF "$want"; then
+              status=2
+            fi
             [ "$status" -eq 0 ] || [ "$status" -eq 2 ] && break
             echo "git ls-remote $REPOSITORY failed (exit $status), attempt $attempt"
             [ "$attempt" -lt 3 ] && sleep 10
           done
           case "$status" in
-            0) ref="refs/$KIND/$NAME" ;;
-            2) ;;
+            0) ref="$want" ;;
+            # The tags are pushed in lockstep (README-release-guide.md), so a
+            # tag run without the sibling's tag would test the wrong pair
+            2) if [ "$KIND" = tags ]; then echo "::error::$REPOSITORY has no tag $NAME"; exit 1; fi ;;
             *) echo "::error::cannot list the refs of $REPOSITORY"; exit 1 ;;
           esac
         fi

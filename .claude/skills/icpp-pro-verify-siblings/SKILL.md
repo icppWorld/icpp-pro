@@ -13,15 +13,17 @@ The sibling check runs in CI (`.github/workflows/siblings-verify.yml`). It runs
 by itself on every icpp-pro branch push that changes its source, scripts or
 build files. icpp-candid has no CI of its own: for an icpp-candid change,
 start icpp-pro's CI and this check on icpp-pro's branch of the same name
-(README.md, Contributing). To run it by hand, e.g. for an icpp-candid change
-or after a sibling's branch was pushed:
+(README.md, Contributing). To run it by hand on an icpp-pro branch, e.g. for
+an icpp-candid change:
 
 ```bash
 gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)
 ```
 
 `gh workflow run` prints the URL of the run it creates, so this watches that
-run. The run resolves the sibling refs when it starts: push them first.
+run. For a change in a sibling only, icpp-pro has no branch of that name: run
+it on `main` with the sibling's branch, e.g.
+`--ref main -f icpp-demos-ref=<branch>` (or `-f icpp-docs-ref=<branch>`). The run resolves the sibling refs when it starts: push them first.
 
 Each sibling is tested at its branch of the same name, else `main`; a dispatch
 can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or

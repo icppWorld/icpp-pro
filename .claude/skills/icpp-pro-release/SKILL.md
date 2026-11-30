@@ -20,7 +20,9 @@ by section, in order. This skill only lists what is easy to get wrong.
   locally.
 - **Start the long work right after the version bump, in parallel:** the
   review-only PRs and their deep reviews, and `fuzz.yml` with
-  `seconds=3600`; the version-bump push starts `siblings-verify` by itself.
+  `seconds=3600`. The version-bump push starts `siblings-verify` by itself;
+  its run counts only if it started after the icpp-candid commit to tag
+  reached `main`.
   Watch them; send the maintainer a one-line status at each milestone and
   during long waits.
 - **Claude Security "Scan changes" at high effort starts without asking:** say

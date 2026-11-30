@@ -6,7 +6,7 @@ We release icpp-pro via PyPI. Please read the [Packaging Python Projects](https:
 
 ## Setup
 
-Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), so you have a fully functioning environment where all the tests pass.
+Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), so you have a fully functioning environment where `make smoke-tests` passes (the full suite runs in CI).
 
 ## Before you start: open items that change this process
 
@@ -157,7 +157,8 @@ gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icpp
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
 icpp-demos and llama_cpp_canister pins, which are bumped after the release
-(Follow up steps).
+(Follow up steps). It also reads icpp-binaryen's version: clone
+`icppWorld/icpp-binaryen` next to icpp-pro first.
 
 ## Fuzz the release candidate
 

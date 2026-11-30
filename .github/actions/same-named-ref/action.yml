@@ -4,7 +4,8 @@ description: >
   tag of the same name when one exists, else main. A change that spans repos
   uses one branch name in each (README-feature-guide.md), so CI tests them
   together instead of failing until the sibling's PR merges; a release tag
-  (v7.2.0) finds the sibling's tag of that name.
+  (v7.2.0) finds the sibling's tag of that name. The ref is resolved when the
+  run starts: push the sibling's branch before icpp-pro's, or re-run.
 
 inputs:
   repository:
@@ -29,6 +30,9 @@ runs:
         REPOSITORY: ${{ inputs.repository }}
         OVERRIDE: ${{ inputs.override }}
         NAME: ${{ github.ref_name }}
+        # A tag run looks for the sibling's tag, a branch run for its branch:
+        # the full ref, so checkout never takes a branch for a tag of that name
+        KIND: ${{ github.ref_type == 'tag' && 'tags' || 'heads' }}
       run: |
         set -euo pipefail
         ref=main
@@ -40,13 +44,13 @@ runs:
           # wrong pair and say nothing. Retried, for a transient network error.
           for attempt in 1 2 3; do
             status=0
-            git ls-remote --exit-code "https://github.com/$REPOSITORY" "refs/heads/$NAME" "refs/tags/$NAME" > /dev/null || status=$?
+            git ls-remote --exit-code "https://github.com/$REPOSITORY" "refs/$KIND/$NAME" > /dev/null || status=$?
             [ "$status" -eq 0 ] || [ "$status" -eq 2 ] && break
             echo "git ls-remote $REPOSITORY failed (exit $status), attempt $attempt"
-            sleep 10
+            [ "$attempt" -lt 3 ] && sleep 10
           done
           case "$status" in
-            0) ref="$NAME" ;;
+            0) ref="refs/$KIND/$NAME" ;;
             2) ;;
             *) echo "::error::cannot list the refs of $REPOSITORY"; exit 1 ;;
           esac

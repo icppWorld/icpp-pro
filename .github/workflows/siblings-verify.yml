@@ -21,13 +21,26 @@ on:
         description: icpp-candid ref (default - the same-named branch or tag, else main)
         required: false
         default: ""
+      icpp-demos-ref:
+        description: icpp-demos ref (default - the same-named branch or tag, else main)
+        required: false
+        default: ""
+      icpp-docs-ref:
+        description: icpp-docs ref (default - the same-named branch or tag, else main)
+        required: false
+        default: ""
+  # Branches only: GitHub ignores paths filters on a tag push, and a release
+  # tag is verified by dispatching this workflow on main before tagging
   push:
+    branches: ["**"]
     paths:
       - "src/**"
       - "pyproject.toml"
       # the demos leg runs icpp-pro's own sibling targets and scripts
       - "Makefile"
       - "scripts/**"
+      - "version_clang.txt"
+      - ".github/trigger.txt"
       - ".github/actions/**"
       - ".github/workflows/siblings-verify.yml"
 
@@ -63,11 +76,13 @@ jobs:
         uses: ./.github/actions/same-named-ref
         with:
           repository: icppWorld/icpp-demos
+          override: ${{ inputs.icpp-demos-ref }}
 
       - id: icpp-docs
         uses: ./.github/actions/same-named-ref
         with:
           repository: icppWorld/icpp-docs
+          override: ${{ inputs.icpp-docs-ref }}
 
   # The docs pull real source files from icpp-pro and icpp-demos by relative
   # path. icpp-docs' strict build fails when an included `// docs start:`

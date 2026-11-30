@@ -4,8 +4,9 @@ description: >
   tag of the same name when one exists, else main. A change that spans repos
   uses one branch name in each (README-feature-guide.md), so CI tests them
   together instead of failing until the sibling's PR merges; a release tag
-  (v7.2.0) finds the sibling's tag of that name. The ref is resolved when the
-  run starts: push the sibling's branch before icpp-pro's, or re-run.
+  (v7.2.0) finds the sibling's tag of that name; without one, it fails with
+  require-tag and uses main otherwise. The ref is resolved when the run
+  starts: push the sibling's branch before icpp-pro's, or re-run.
 
 inputs:
   repository:
@@ -43,6 +44,10 @@ runs:
         KIND: ${{ github.ref_type == 'tag' && 'tags' || 'heads' }}
       run: |
         set -euo pipefail
+        case "$REQUIRE_TAG" in
+          true | false) ;;
+          *) echo "::error::require-tag must be \"true\" or \"false\", not \"$REQUIRE_TAG\""; exit 1 ;;
+        esac
         ref=main
         if [ -n "$OVERRIDE" ]; then
           ref="$OVERRIDE"
@@ -54,11 +59,11 @@ runs:
           for attempt in 1 2 3; do
             status=0
             refs=$(git ls-remote --exit-code "https://github.com/$REPOSITORY" "$want") || status=$?
-            [ "$status" -eq 0 ] || [ "$status" -eq 2 ] && break
+            case "$status" in 0 | 2) break ;; esac
             echo "git ls-remote $REPOSITORY failed (exit $status), attempt $attempt"
-            [ "$attempt" -lt 3 ] && sleep 10
+            if [ "$attempt" -eq 3 ]; then echo "::error::cannot list the refs of $REPOSITORY"; exit 1; fi
+            sleep 10
           done
-          [ "$status" -eq 0 ] || [ "$status" -eq 2 ] || { echo "::error::cannot list the refs of $REPOSITORY"; exit 1; }
           # The pattern also matches deeper refs ending in the name: only an
           # exact line counts
           if [ "$status" -eq 0 ] && [[ $'\n'"$refs"$'\n' == *$'\t'"$want"$'\n'* ]]; then

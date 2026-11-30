@@ -56,7 +56,8 @@ The source code is open source and available at:
   icpp-pro's branch of the same name. A workflow that this push did not start
   (its paths did not change), or that started before the icpp-candid branch
   existed, you start on icpp-pro's branch by hand, and watch it; a dispatch
-  cancels an earlier run of the same workflow on that branch. The workflows are
+  cancels an earlier run of the same workflow on that branch (on `main`, runs
+  queue instead). The workflows are
   `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and `siblings-verify`:
   `gh run watch -R icppWorld/icpp-pro $(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)`.
   Until they pass, the icpp-candid pull request has not been tested.

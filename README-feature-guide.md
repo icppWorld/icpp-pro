@@ -203,6 +203,12 @@ their own workflows accept the refs (`workflow_call`).
   icpp-pro's, or re-run: the refs are resolved when the run starts. A dispatch
   can override each ref (`-f icpp-demos-ref=<ref>`, `-f icpp-docs-ref=<ref>`,
   `-f icpp-candid-ref=<ref>`).
+- **A change in a sibling only:** icpp-pro has no branch of that name, so run
+  it on `main` with an override for each sibling that has the branch, e.g.
+  `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`. Such a
+  run has its own concurrency group: it neither waits behind nor cancels the
+  runs of `main`. The demos leg always runs icpp-demos' `verify-dev.yml` from
+  its `main`, so a change to that workflow itself runs only after it merges.
 - **What it does not cover:** llama's docker wasm build. It installs icpp-pro
   from PyPI at the version its `docker-compose.yml` pins, so it can only test a
   published release: it is part of llama_cpp_canister's own release process,

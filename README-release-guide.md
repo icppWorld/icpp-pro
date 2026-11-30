@@ -157,8 +157,8 @@ gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icpp
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
 icpp-demos and llama_cpp_canister pins, which are bumped after the release
-(Follow up steps). It also reads icpp-binaryen's version: clone
-`icppWorld/icpp-binaryen` next to icpp-pro first.
+(Follow up steps). It reads the clones next to icpp-pro: clone or pull
+icpp-demos, llama_cpp_canister and icpp-binaryen first.
 
 ## Fuzz the release candidate
 

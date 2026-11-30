@@ -17,6 +17,7 @@ on:
       - "icpp-candid/**"
       - "pyproject.toml"
       - ".github/workflows/cicd-wheel-test.yml"
+      - ".github/actions/**"
 
 # Cancel a superseded run - see the comment in cicd-mac.yml. `main` is
 # excluded, because the release process needs each version commit's run to
@@ -41,12 +42,18 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      # The same-named icpp-candid branch when one exists, else main
+      - name: icpp-candid ref
+        id: candid-ref
+        uses: ./.github/actions/icpp-candid-ref
+
       - name: checkout icpp-candid
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: icppWorld/icpp-candid
           path: icpp-candid
+          ref: ${{ steps.candid-ref.outputs.ref }}
           fetch-depth: 0
 
       # Use the minimum supported Python (matches `requires-python = ">=3.11"`

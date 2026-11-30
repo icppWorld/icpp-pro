@@ -1,0 +1,37 @@
+name: icpp-candid ref
+description: >
+  The icpp-candid ref to test this icpp-pro commit with: the icpp-candid branch
+  of the same name when one exists, else main. A change that spans both repos
+  uses one branch name in each (README-feature-guide.md), so CI tests the pair
+  together instead of failing until the icpp-candid PR merges.
+
+inputs:
+  override:
+    description: An explicit icpp-candid ref, which wins when set
+    required: false
+    default: ""
+
+outputs:
+  ref:
+    description: The icpp-candid ref to check out
+    value: ${{ steps.resolve.outputs.ref }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      env:
+        OVERRIDE: ${{ inputs.override }}
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+      run: |
+        set -euo pipefail
+        if [ -n "$OVERRIDE" ]; then
+          ref="$OVERRIDE"
+        elif [ "$BRANCH" != "main" ] && git ls-remote --exit-code --heads https://github.com/icppWorld/icpp-candid "refs/heads/$BRANCH" > /dev/null; then
+          ref="$BRANCH"
+        else
+          ref="main"
+        fi
+        echo "icpp-candid ref: $ref"
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"

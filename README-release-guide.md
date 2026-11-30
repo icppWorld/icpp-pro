@@ -12,9 +12,9 @@ Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), 
 
 Read `todo/after-*.md` (git-ignored working notes). Do, or raise with the
 maintainer, every item that changes how a release is made, before following
-the steps below: on 11-18 the maintainer moved the sibling checks to CI, the
-item stayed in a todo file, and at the next release this guide's local run
-crashed the laptop twice.
+the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
+move to CI, the item stayed in a todo file, and at the next release
+(2026-11-28) this guide's local run crashed the laptop twice.
 
 Heavy runs belong in CI. On the laptop the only release gate is
 `make upgrade-test`.
@@ -137,14 +137,17 @@ it; watch the run of that commit:
 gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
-Every leg must pass on the commit you are about to tag. When that commit has
-no run (its push changed none of the workflow's paths), start one with
+Every leg must pass on the icpp-pro and icpp-candid commits you are about to
+tag. When the icpp-pro commit has no run (its push changed none of the
+workflow's paths), or a fix merged in icpp-candid only, start one with
 `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main` and
 watch it the same way, with `--event workflow_dispatch --branch main` in place
 of `--commit`; it takes a few seconds to show up in `gh run list`.
 
-`make check-sibling-pins` is red until the pins are bumped after the release
-(Follow up steps), so it is not a gate here.
+Run `make check-sibling-pins` before tagging: its icpp-candid lines (icpp-candid's
+`version.py` and the `icpp-candid==X.Y.Z` pin in `pyproject.toml`) must pass.
+Its sibling-pin lines are red until the pins are bumped after the release
+(Follow up steps).
 
 ## Fuzz the release candidate
 
@@ -170,11 +173,12 @@ printed by the run's `versions` step in the release notes.
 
 ## Tag & publish
 
-**Prerequisite: do not tag until the `fuzz` workflow has passed with
-`seconds=3600` on the exact icpp-pro and icpp-candid commits you are about to
-tag.** It is started by hand and nothing starts it for you; see
+**Prerequisite: do not tag until, on the exact icpp-pro and icpp-candid commits
+you are about to tag, the `fuzz` workflow has passed with `seconds=3600`,
+`siblings-verify` has passed, and `make upgrade-test` has passed.** The fuzz
+run is started by hand and nothing starts it for you; see
 [Fuzz the release candidate](#fuzz-the-release-candidate). The commits are in
-the run's `versions` step. To find the run:
+each run's `versions` step. To find the run:
 
 ```bash
 gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --branch main --status success --limit 1
@@ -259,7 +263,8 @@ deployments" on the run's page.
     hash changes with an icpp-pro bump: llama's own release process
     (`.claude/skills/llama_cpp_canister-release`) rebuilds and tests its docker
     wasm against the published release; never run that docker leg from here.
-  - `make check-sibling-pins` is green once llama's bump has landed.
+  - `make check-sibling-pins` is green once the icpp-demos pin and llama's bump
+    have merged and your sibling clones are pulled.
 - Release new docs (the `icpp-docs` repo):
   - Update the version label in `mkdocs.yml` nav, `docs/index.md`, and add the
     release to `docs/release-notes.md`

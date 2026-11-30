@@ -190,7 +190,9 @@ their own workflows accept the refs (`workflow_call`).
 
 - **When it runs:** on every branch push that changes `src/`, `Makefile`,
   `scripts/`, `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
-  `.github/actions/` or the workflow, so a PR gets it next to the main CI. By
+  `.github/actions/` or the workflow, so a PR gets it next to the main CI. An
+  icpp-candid push does not start it: push icpp-pro's branch of the same name,
+  or dispatch it. By
   hand, e.g. on `main` after a sibling merges:
   `gh workflow run siblings-verify.yml --ref main`.
 - **Which sibling commits:** each sibling's branch of the same name when one
@@ -279,7 +281,8 @@ For every user-facing capability:
    `feature/<slug>` branch (see Branching & PRs). Push only when the
    maintainer says so.
 5. PRs: one per changed repo from the same branch name, cross-referencing the
-   icpp-pro PR; merge icpp-pro first, llama_cpp_canister last.
+   icpp-pro PR; merge them in the order of Branching & PRs (icpp-candid
+   first).
 6. Reviews: as in Branching & PRs, which points to the README's
    Contributing section.
 7. Every PR needs a manual maintainer approval before it merges (see

@@ -217,8 +217,11 @@ export PATH="$HOME/miniconda3/envs/icpp-pro/bin:$PATH"
 You can verify that your setup is complete by running:
 
 ```bash
-make all-tests
+make smoke-tests
 ```
+
+The full suite (`make all-tests`) builds and deploys every test canister; CI
+runs it on every push to a pull request, so do not run it on a laptop.
 
 ## Development in VS Code
 

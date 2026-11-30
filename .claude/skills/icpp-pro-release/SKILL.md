@@ -31,7 +31,9 @@ by section, in order. This skill only lists what is easy to get wrong.
   once on each review PR, and go on when it is rate-limited.
 - **A fix that merges moves the commits to tag:** run the upgrade test, the
   fuzz run and the sibling verification again on the new commits.
-- **Tag icpp-candid first,** and tag only commits on which the fuzz run passed.
+- **Tag icpp-candid first,** and tag only commits on which the fuzz run,
+  `siblings-verify` and the upgrade test passed, and whose icpp-candid lines of
+  `make check-sibling-pins` pass.
   Publishing is CI-only (trusted publishing); a red release leg means nothing
   was published.
 - **After the release:**
@@ -39,7 +41,8 @@ by section, in order. This skill only lists what is easy to get wrong.
     index and release notes, then deploy);
   - hand llama_cpp_canister and email-canister their bumps through their
     `_handoff/` folders: their own release processes test the published
-    release. `make check-sibling-pins` is green once llama's bump has landed;
+    release. `make check-sibling-pins` is green once those pins have merged
+    and the sibling clones are pulled;
   - close the review PRs and delete their `release-base/` branches, never with
     `gh pr close --delete-branch` (the head is `main`);
   - do the rest of the guide's follow-ups.

@@ -10,8 +10,9 @@ user-invocable: true
 `README-feature-guide.md` Ceremony 4 is the source of truth; read it.
 
 The sibling check runs in CI (`.github/workflows/siblings-verify.yml`). It runs
-by itself on every branch push that changes code. To run it by hand, e.g. at a
-release or after a sibling's branch was pushed:
+by itself on every icpp-pro branch push that changes its source, scripts or
+build files; an icpp-candid push does not start it. To run it by hand, e.g.
+for an icpp-candid change or after a sibling's branch was pushed:
 
 ```bash
 gh workflow run siblings-verify.yml --ref <branch>

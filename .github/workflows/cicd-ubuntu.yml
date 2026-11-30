@@ -83,10 +83,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # The same-named icpp-candid branch when one exists, else main
+      # The same-named icpp-candid branch or tag when one exists, else main
       - name: icpp-candid ref
         id: candid-ref
-        uses: ./.github/actions/icpp-candid-ref
+        uses: ./.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-candid
 
       - name: checkout icpp-candid
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

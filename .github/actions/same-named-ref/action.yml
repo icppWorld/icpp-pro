@@ -1,0 +1,55 @@
+name: same-named ref
+description: >
+  The ref of a sibling repo to test this icpp-pro commit with: its branch or
+  tag of the same name when one exists, else main. A change that spans repos
+  uses one branch name in each (README-feature-guide.md), so CI tests them
+  together instead of failing until the sibling's PR merges; a release tag
+  (v7.2.0) finds the sibling's tag of that name.
+
+inputs:
+  repository:
+    description: The sibling, as owner/name, e.g. icppWorld/icpp-candid
+    required: true
+  override:
+    description: An explicit ref, which wins when set
+    required: false
+    default: ""
+
+outputs:
+  ref:
+    description: The ref to check out
+    value: ${{ steps.resolve.outputs.ref }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      env:
+        REPOSITORY: ${{ inputs.repository }}
+        OVERRIDE: ${{ inputs.override }}
+        NAME: ${{ github.ref_name }}
+      run: |
+        set -euo pipefail
+        ref=main
+        if [ -n "$OVERRIDE" ]; then
+          ref="$OVERRIDE"
+        elif [ "$NAME" != "main" ]; then
+          # ls-remote: 0 found, 2 not found, anything else is an error. An
+          # error must fail the run: falling back to main would test the
+          # wrong pair and say nothing. Retried, for a transient network error.
+          for attempt in 1 2 3; do
+            status=0
+            git ls-remote --exit-code "https://github.com/$REPOSITORY" "refs/heads/$NAME" "refs/tags/$NAME" > /dev/null || status=$?
+            [ "$status" -eq 0 ] || [ "$status" -eq 2 ] && break
+            echo "git ls-remote $REPOSITORY failed (exit $status), attempt $attempt"
+            sleep 10
+          done
+          case "$status" in
+            0) ref="$NAME" ;;
+            2) ;;
+            *) echo "::error::cannot list the refs of $REPOSITORY"; exit 1 ;;
+          esac
+        fi
+        echo "$REPOSITORY ref: $ref"
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"

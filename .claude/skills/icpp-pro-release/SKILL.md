@@ -10,8 +10,9 @@ user-invocable: true
 `README-release-guide.md` (repo root) is the source of truth: follow it section
 by section, in order. This skill only lists what is easy to get wrong.
 
-- **Before anything else,** read `todo/after-*.md` and do or raise every item
-  that changes the release process (the guide's first section).
+- **Before anything else,** read the maintainer's `todo/after-*.md` (or ask
+  for the open items) and do or raise every item that changes the release
+  process (the guide's first section).
 - **Nothing heavy on the laptop.** The only local release gate is
   `make upgrade-test`. The sibling verification (`siblings-verify`) and the
   3.5-hour fuzz run are CI workflows. Never
@@ -31,9 +32,9 @@ by section, in order. This skill only lists what is easy to get wrong.
   once on each review PR, and go on when it is rate-limited.
 - **A fix that merges moves the commits to tag:** run the upgrade test, the
   fuzz run and the sibling verification again on the new commits.
-- **Tag icpp-candid first,** and tag only commits on which the fuzz run,
-  `siblings-verify` and the upgrade test passed, and whose icpp-candid lines of
-  `make check-sibling-pins` pass.
+- **Tag icpp-candid first,** and only once every gate of the guide's tag
+  prerequisite has passed on the commits to tag (fuzz, `siblings-verify`, the
+  upgrade test, CI, `make check-sibling-pins` but for the sibling pins).
   Publishing is CI-only (trusted publishing); a red release leg means nothing
   was published.
 - **After the release:**

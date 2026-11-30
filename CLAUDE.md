@@ -32,7 +32,7 @@ make install-icp
 
 | Command                                  | Purpose                                              |
 |------------------------------------------|------------------------------------------------------|
-| `make all-tests`                         | Run everything: static checks + native builds + deploy + pytest |
+| `make all-tests`                         | Run everything (CI only, never on the laptop, see Testing) |
 | `make all-static`                        | All static checks (cpp-format, cpp-lint, python-format, python-lint, python-type) |
 | `make all-canister-native`               | Build all canisters as native executables             |
 | `make all-canister-deploy-local-pytest`  | Deploy canisters to a local icp network and run pytest |

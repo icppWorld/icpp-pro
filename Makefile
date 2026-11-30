@@ -238,10 +238,11 @@ verify-dev-install:
 
 # No CI job runs this target, and it is never for a laptop: together the
 # three legs start dozens of clang processes and a local network per demo
-# canister, which crashed one twice (2026-11-28). CI runs the docs and demos legs as separate jobs of
-# siblings-verify.yml; the llama leg is not in CI yet (README-feature-guide.md,
-# Ceremony 4). The docs build, the demos suite and
-# the llama_cpp_canister native tests are independent, so they run in parallel.
+# canister, which crashed a laptop twice (2026-11-28). CI runs the docs and
+# demos legs as separate jobs of siblings-verify.yml; the llama leg is not in
+# CI yet (README-feature-guide.md, Ceremony 4). The docs build, the demos
+# suite and the llama_cpp_canister native tests are independent, so they run
+# in parallel.
 .PHONY: siblings-verify-api
 siblings-verify-api:
 	$(MAKE) -j3 siblings-verify-docs siblings-verify-demos siblings-verify-llama

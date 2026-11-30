@@ -51,8 +51,9 @@ The source code is open source and available at:
   - `make all-static` and the tests of the affected canisters pass.
 - CI runs the full test suite on every push that changes code, and
   `siblings-verify` (icpp-docs and icpp-demos against the branch) on every
-  icpp-pro push that changes its source, scripts or build files. An icpp-candid
-  change gets it through icpp-pro's branch of the same name. Nothing heavier
+  icpp-pro push that changes its source, scripts or build files. For an
+  icpp-candid change, start it on icpp-pro's branch of the same name
+  (`gh workflow run siblings-verify.yml --ref <branch>`). Nothing heavier
   than the affected canisters runs on a laptop.
 - CodeRabbit on GitHub reviews each pull request when it opens. Each of its
   findings gets a fix, or a reply saying why not. Ask it for a re-review

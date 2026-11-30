@@ -15,11 +15,11 @@ build files; an icpp-candid push does not start it. To run it by hand, e.g.
 for an icpp-candid change or after a sibling's branch was pushed:
 
 ```bash
-gh workflow run siblings-verify.yml --ref <branch>
-gh run watch $(gh run list --workflow siblings-verify.yml --event workflow_dispatch --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch $(gh workflow run siblings-verify.yml --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2)
 ```
 
-The dispatched run takes a few seconds to show up in `gh run list`.
+`gh workflow run` prints the URL of the run it creates, so this watches that
+run. The run resolves the sibling refs when it starts: push them first.
 
 Each sibling is tested at its branch of the same name, else `main`; a dispatch
 can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or

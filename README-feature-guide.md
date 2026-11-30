@@ -71,7 +71,7 @@ what makes cross-repo work trackable and the PRs easy to relate.
 - Merge order, back to back: **icpp-candid first** (icpp-pro's CI on `main`
   builds against icpp-candid `main`), then icpp-pro (the siblings build against
   it), then icpp-demos, then icpp-docs (its includes read the other two), then
-  llama_cpp_canister. The `siblings-verify` run of icpp-pro's merge still tests
+  llama_cpp_canister and email-canister. The `siblings-verify` run of icpp-pro's merge still tests
   the siblings' old `main`: after the last sibling merges, run it again with
   `gh workflow run siblings-verify.yml --ref main`.
 - Exception: the release ceremony pushes the version-bump commit directly to
@@ -191,8 +191,8 @@ their own workflows accept the refs (`workflow_call`).
 - **When it runs:** on every branch push that changes `src/`, `Makefile`,
   `scripts/`, `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
   `.github/actions/` or the workflow, so a PR gets it next to the main CI. An
-  icpp-candid push does not start it: push icpp-pro's branch of the same name,
-  or dispatch it. By
+  icpp-candid push does not start it: start it on icpp-pro's branch of the
+  same name. By
   hand, e.g. on `main` after a sibling merges:
   `gh workflow run siblings-verify.yml --ref main`.
 - **Which sibling commits:** each sibling's branch of the same name when one

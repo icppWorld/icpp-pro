@@ -10,7 +10,8 @@ Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), 
 
 ## Before you start: open items that change this process
 
-Read `todo/after-*.md` (git-ignored working notes). Do, or raise with the
+Read the maintainer's `todo/after-*.md` (git-ignored working notes; without
+them, ask the maintainer for the open items). Do, or raise with the
 maintainer, every item that changes how a release is made, before following
 the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
 move to CI, the item stayed in a todo file, and at the next release
@@ -52,7 +53,8 @@ Right after the version bump, start everything that takes long, in parallel:
 the deep reviews, the fuzz run and the sibling verification (sections below).
 They must all pass on the exact commits that get tagged, so if a fix merges,
 run the fuzz run, the sibling verification and the upgrade test again on the
-new commits.
+new commits, and wait for their CI (`cicd-ubuntu`, `cicd-mac`,
+`cicd-wheel-test`) to pass.
 
 ## Deep reviews of the release
 
@@ -138,15 +140,18 @@ gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflo
 ```
 
 Every leg must pass on the icpp-pro and icpp-candid commits you are about to
-tag. When the icpp-pro commit has no run (its push changed none of the
-workflow's paths), or a fix merged in icpp-candid only, start one with
-`gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main` and
-watch it the same way, with `--event workflow_dispatch --branch main` in place
-of `--commit`; it takes a few seconds to show up in `gh run list`.
+tag. A run resolves icpp-candid `main` when it starts, so it counts only if it
+started after the icpp-candid commit to tag reached `main`. When there is no
+such run (the icpp-pro push changed none of the workflow's paths, or a fix
+merged in icpp-candid only), start one and watch it; `gh workflow run` prints
+the URL of the run it creates:
 
-Run `make check-sibling-pins` before tagging: its icpp-candid lines (icpp-candid's
-`version.py` and the `icpp-candid==X.Y.Z` pin in `pyproject.toml`) must pass.
-Its sibling-pin lines are red until the pins are bumped after the release
+```bash
+gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2)
+```
+
+Run `make check-sibling-pins` before tagging: every line must pass except the
+icpp-demos and llama_cpp_canister pins, which are bumped after the release
 (Follow up steps).
 
 ## Fuzz the release candidate
@@ -157,8 +162,7 @@ total, from the manually triggered `fuzz` workflow:
 
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
-gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600
-gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --event workflow_dispatch --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch -R icppWorld/icpp-pro $(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2)
 ```
 
 It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
@@ -175,10 +179,13 @@ printed by the run's `versions` step in the release notes.
 
 **Prerequisite: do not tag until, on the exact icpp-pro and icpp-candid commits
 you are about to tag, the `fuzz` workflow has passed with `seconds=3600`,
-`siblings-verify` has passed, and `make upgrade-test` has passed.** The fuzz
-run is started by hand and nothing starts it for you; see
-[Fuzz the release candidate](#fuzz-the-release-candidate). The commits are in
-each run's `versions` step. To find the run:
+`siblings-verify` has passed (see
+[Verify the sibling repos](#verify-the-sibling-repos) for which run counts),
+`make upgrade-test` has passed, the CI of both commits is green, and
+`make check-sibling-pins` passes but for the sibling pins.** The fuzz run is
+started by hand and nothing starts it for you; see
+[Fuzz the release candidate](#fuzz-the-release-candidate). The fuzzed commits
+are in its `versions` step. To find the run:
 
 ```bash
 gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --branch main --status success --limit 1

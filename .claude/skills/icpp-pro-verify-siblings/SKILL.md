@@ -21,7 +21,8 @@ gh run watch -R icppWorld/icpp-pro $(gh workflow run siblings-verify.yml -R icpp
 ```
 
 `gh workflow run` prints the URL of the run it creates, so this watches that
-run. For a change in a sibling only, icpp-pro has no branch of that name: run
+run; older `gh` releases (2.83 and before) print nothing, so check
+`gh --version` (2.103 works). For a change in a sibling only, icpp-pro has no branch of that name: run
 it on `main` with an override for each sibling that has the branch (guide
 Ceremony 4), e.g. `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`. The run resolves the sibling refs when it starts: push them first.
 

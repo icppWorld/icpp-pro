@@ -20,6 +20,10 @@ move to CI, the item stayed in a todo file, and at the next release
 Heavy runs belong in CI. On the laptop the only release gate is
 `make upgrade-test`.
 
+The `gh` commands below watch the run that `gh workflow run` creates, from the
+URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
+`gh --version` (2.103 works) and upgrade first.
+
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
 

@@ -161,8 +161,9 @@ export ICPP_PRO_TEST_IDENTITY=icpp-pro-testing
 pytest -vv --network=local
 ```
 
-Use `make all-canister-deploy-local-pytest ICPP_PRO_TEST_IDENTITY=<name>` to
-run the whole suite as a different identity.
+Use `make all-canister-deploy-local-pytest CANISTERS=<canister> ICPP_PRO_TEST_IDENTITY=<name>`
+to run a canister's tests as a different identity. Without `CANISTERS` it
+deploys every test canister: CI does that, never a laptop.
 
 
 

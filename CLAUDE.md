@@ -30,18 +30,18 @@ make install-icp
 
 ## Common Commands
 
-| Command                                  | Purpose                                              |
-|------------------------------------------|------------------------------------------------------|
-| `make all-tests`                         | Run everything (CI only, never on the laptop, see Testing) |
-| `make all-static`                        | All static checks (cpp-format, cpp-lint, python-format, python-lint, python-type) |
-| `make all-canister-native`               | Build all canisters as native executables             |
-| `make all-canister-deploy-local-pytest`  | Deploy canisters to a local icp network and run pytest |
-| `make python-format`                     | Format Python with black                              |
-| `make python-lint`                       | Lint Python with pylint                               |
-| `make python-type`                       | Type check Python with mypy (strict mode)             |
-| `make cpp-format`                        | Format C++ with clang-format from wasi-sdk            |
-| `make install-python`                    | Reinstall icpp-candid + icpp-pro in editable mode     |
-| `make pypi-build`                        | Build distribution packages                           |
+| Command                                 | Purpose                                                                           |
+|-----------------------------------------|-----------------------------------------------------------------------------------|
+| `make all-tests`                        | Run everything (CI only, never on the laptop, see Testing)                        |
+| `make all-static`                       | All static checks (cpp-format, cpp-lint, python-format, python-lint, python-type) |
+| `make all-canister-native`              | Build all canisters as native executables (CI; locally only one canister)         |
+| `make all-canister-deploy-local-pytest` | Deploy canisters locally and run pytest (CI; locally `CANISTERS=<name>`)          |
+| `make python-format`                    | Format Python with black                                                          |
+| `make python-lint`                      | Lint Python with pylint                                                           |
+| `make python-type`                      | Type check Python with mypy (strict mode)                                         |
+| `make cpp-format`                       | Format C++ with clang-format from wasi-sdk                                        |
+| `make install-python`                   | Reinstall icpp-candid + icpp-pro in editable mode                                 |
+| `make pypi-build`                       | Build distribution packages                                                       |
 
 ### Running a Single Canister Test
 

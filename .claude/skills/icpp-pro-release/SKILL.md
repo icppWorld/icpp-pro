@@ -31,7 +31,9 @@ by section, in order. This skill only lists what is easy to get wrong.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`
   once on each review PR, and go on when it is rate-limited.
 - **A fix that merges moves the commits to tag:** run the upgrade test, the
-  fuzz run and the sibling verification again on the new commits.
+  fuzz run and the sibling verification again on the new commits. icpp-candid
+  has no CI of its own: after an icpp-candid-only fix, start icpp-pro's CI on
+  `main` too (the guide has the command).
 - **Tag icpp-candid first,** and only once every gate of the guide's tag
   prerequisite has passed on the commits to tag (fuzz, `siblings-verify`, the
   upgrade test, CI, `make check-sibling-pins` but for the sibling pins).
@@ -43,7 +45,7 @@ by section, in order. This skill only lists what is easy to get wrong.
   - hand llama_cpp_canister and email-canister their bumps through their
     `_handoff/` folders: their own release processes test the published
     release. `make check-sibling-pins` is green once those pins have merged
-    and the sibling clones are pulled;
+    and the sibling clones are pulled; it does not read email-canister's pin;
   - close the review PRs and delete their `release-base/` branches, never with
     `gh pr close --delete-branch` (the head is `main`);
   - do the rest of the guide's follow-ups.

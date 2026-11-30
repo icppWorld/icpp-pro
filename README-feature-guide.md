@@ -71,9 +71,9 @@ what makes cross-repo work trackable and the PRs easy to relate.
 - Merge order, back to back: **icpp-candid first** (icpp-pro's CI on `main`
   builds against icpp-candid `main`), then icpp-pro (the siblings build against
   it), then icpp-demos, then icpp-docs (its includes read the other two), then
-  llama_cpp_canister and email-canister. The `siblings-verify` run of icpp-pro's merge still tests
-  the siblings' old `main`: after the last sibling merges, run it again with
-  `gh workflow run siblings-verify.yml --ref main`.
+  llama_cpp_canister and email-canister. The `siblings-verify` run of
+  icpp-pro's merge still tests the siblings' old `main`: after the last sibling
+  merges, run it again with `gh workflow run siblings-verify.yml --ref main`.
 - Exception: the release ceremony pushes the version-bump commit directly to
   `main`, as prescribed by README-release-guide.md.
 

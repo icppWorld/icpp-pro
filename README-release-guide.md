@@ -54,7 +54,12 @@ the deep reviews, the fuzz run and the sibling verification (sections below).
 They must all pass on the exact commits that get tagged, so if a fix merges,
 run the fuzz run, the sibling verification and the upgrade test again on the
 new commits, and wait for their CI (`cicd-ubuntu`, `cicd-mac`,
-`cicd-wheel-test`) to pass.
+`cicd-wheel-test`) to pass. icpp-candid has no CI of its own: icpp-pro's CI
+tests it, and an icpp-candid-only fix does not start it, so start it on `main`:
+
+```bash
+for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main; done
+```
 
 ## Deep reviews of the release
 
@@ -181,8 +186,9 @@ printed by the run's `versions` step in the release notes.
 you are about to tag, the `fuzz` workflow has passed with `seconds=3600`,
 `siblings-verify` has passed (see
 [Verify the sibling repos](#verify-the-sibling-repos) for which run counts),
-`make upgrade-test` has passed, the CI of both commits is green, and
-`make check-sibling-pins` passes but for the sibling pins.** The fuzz run is
+`make upgrade-test` has passed, icpp-pro's CI is green on a run that started
+after the icpp-candid commit to tag reached `main` (icpp-candid has no CI of its
+own), and `make check-sibling-pins` passes but for the sibling pins.** The fuzz run is
 started by hand and nothing starts it for you; see
 [Fuzz the release candidate](#fuzz-the-release-candidate). The fuzzed commits
 are in its `versions` step. To find the run:
@@ -211,8 +217,10 @@ git push origin vx.y.z
 Watch the run to completion — **a red leg means nothing was published**:
 
 ```bash
-gh run watch -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
+
+The run of the tag takes a few seconds to show up in `gh run list`.
 
 Confirm it is really on PyPI before continuing:
 
@@ -270,6 +278,8 @@ deployments" on the run's page.
     hash changes with an icpp-pro bump: llama's own release process
     (`.claude/skills/llama_cpp_canister-release`) rebuilds and tests its docker
     wasm against the published release; never run that docker leg from here.
+    `make check-sibling-pins` does not read email-canister's pin: the Result
+    of its handoff confirms that bump.
   - `make check-sibling-pins` is green once the icpp-demos pin and llama's bump
     have merged and your sibling clones are pulled.
 - Release new docs (the `icpp-docs` repo):

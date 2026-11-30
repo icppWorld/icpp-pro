@@ -1,0 +1,143 @@
+name: siblings-verify
+
+# The sibling repos against this icpp-pro and icpp-candid, in CI: never on a
+# laptop, where the legs together start dozens of clang processes and a local
+# network per demo canister (it crashed one twice, 2026-11-28). Each leg runs
+# on its own runner, in parallel and at full parallelism, so the gate takes as
+# long as its slowest leg.
+#
+# Each sibling is tested at its branch or tag of the same name when one exists,
+# else main, like icpp-candid: a change that spans repos is tested as a whole.
+#
+# A leg reuses the sibling's own workflow where it has one (workflow_call), so
+# the knowledge of how to build and test a sibling stays in that sibling.
+# Legs still to come, once their workflows accept the refs (handoffs sent):
+# llama_cpp_canister (native tests) and email-canister (its cicd.yml).
+
+on:
+  workflow_dispatch:
+    inputs:
+      icpp-candid-ref:
+        description: icpp-candid ref (default - the same-named branch, else main; on a tag, icpp-candid's tag)
+        required: false
+        default: ""
+      icpp-demos-ref:
+        description: icpp-demos ref (default - the same-named branch or tag, else main)
+        required: false
+        default: ""
+      icpp-docs-ref:
+        description: icpp-docs ref (default - the same-named branch or tag, else main)
+        required: false
+        default: ""
+  # Branches only: GitHub ignores paths filters on a tag push, and a release
+  # tag is verified by dispatching this workflow on main before tagging
+  push:
+    branches: ["**"]
+    paths:
+      - "src/**"
+      - "pyproject.toml"
+      # the demos leg runs icpp-pro's own sibling targets and scripts
+      - "Makefile"
+      - "scripts/**"
+      - "version_clang.txt"
+      - ".github/trigger.txt"
+      - ".github/actions/**"
+      - ".github/workflows/siblings-verify.yml"
+
+# Cancel a superseded run, except on main (see cicd-mac.yml)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  refs:
+    runs-on: ubuntu-latest
+    outputs:
+      icpp-candid: ${{ steps.icpp-candid.outputs.ref }}
+      icpp-demos: ${{ steps.icpp-demos.outputs.ref }}
+      icpp-docs: ${{ steps.icpp-docs.outputs.ref }}
+    steps:
+      - name: checkout icpp-pro
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      - id: icpp-candid
+        uses: ./.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-candid
+          override: ${{ inputs.icpp-candid-ref }}
+          require-tag: "true"
+
+      - id: icpp-demos
+        uses: ./.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-demos
+          override: ${{ inputs.icpp-demos-ref }}
+
+      - id: icpp-docs
+        uses: ./.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-docs
+          override: ${{ inputs.icpp-docs-ref }}
+
+  # The docs pull real source files from icpp-pro and icpp-demos by relative
+  # path. icpp-docs' strict build fails when an included `// docs start:`
+  # marker is gone. No icpp install is needed: mkdocs only reads the files.
+  docs:
+    needs: refs
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout icpp-pro
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: icpp-pro
+
+      - name: checkout icpp-candid
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-candid
+          path: icpp-pro/icpp-candid
+          ref: ${{ needs.refs.outputs.icpp-candid }}
+
+      - name: checkout icpp-demos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-demos
+          path: icpp-demos
+          ref: ${{ needs.refs.outputs.icpp-demos }}
+
+      - name: checkout icpp-docs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-docs
+          path: icpp-docs
+          ref: ${{ needs.refs.outputs.icpp-docs }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      # icpp-docs pins its mkdocs versions and owns the build command
+      - name: mkdocs-build
+        run: |
+          python -m pip install -r icpp-docs/requirements.txt
+          make -C icpp-docs mkdocs-build
+
+  # icpp-demos' own verify-dev workflow: every demo canister, native and
+  # deployed, against these refs. github.sha is this run's icpp-pro commit.
+  demos:
+    needs: refs
+    uses: icppWorld/icpp-demos/.github/workflows/verify-dev.yml@main
+    with:
+      icpp-pro-ref: ${{ github.sha }}
+      icpp-candid-ref: ${{ needs.refs.outputs.icpp-candid }}
+      icpp-demos-ref: ${{ needs.refs.outputs.icpp-demos }}

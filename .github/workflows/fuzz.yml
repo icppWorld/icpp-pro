@@ -16,9 +16,9 @@ on:
         type: number
         default: 3600
       icpp-candid-ref:
-        description: "icpp-candid branch, tag or commit to fuzz"
+        description: "icpp-candid branch, tag or commit to fuzz (default - the same-named branch, else main; on a tag, icpp-candid's tag)"
         type: string
-        default: main
+        default: ""
 
 # Least privilege: the job only reads the repository
 permissions:
@@ -45,13 +45,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: icpp-candid ref
+        id: candid-ref
+        uses: ./.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-candid
+          override: ${{ inputs.icpp-candid-ref }}
+          require-tag: "true"
+
       - name: checkout icpp-candid
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: icppWorld/icpp-candid
           path: icpp-candid
-          ref: ${{ inputs.icpp-candid-ref }}
+          ref: ${{ steps.candid-ref.outputs.ref }}
       # -------------------------------------------------------------------
 
       - name: install

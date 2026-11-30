@@ -265,8 +265,10 @@ gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600
 gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
-It fuzzes icpp-pro's `--ref` and icpp-candid's `main`. To fuzz another
-icpp-candid branch, add `-f icpp-candid-ref=<branch>`.
+It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
+`main` when icpp-candid has none. On a tag `--ref`, it fuzzes icpp-candid's tag
+of that name, and fails when that tag does not exist. To fuzz another
+icpp-candid ref, add `-f icpp-candid-ref=<ref>`.
 
 A crash blocks the release. Download the input from the run's `fuzz-crashes`
 artifact, fix the bug in icpp-candid and keep the input in

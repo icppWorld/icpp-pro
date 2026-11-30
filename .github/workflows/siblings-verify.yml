@@ -45,11 +45,12 @@ on:
       - ".github/workflows/siblings-verify.yml"
 
 # Cancel a superseded run, except on main (see cicd-mac.yml)
-# A dispatch with ref overrides (a sibling-only change, run on main) gets its
-# own group, so it neither waits behind nor cancels the runs of main itself.
+# A dispatch with ref overrides (e.g. a sibling-only change, run on main) gets
+# its own group, so it neither waits behind nor cancels the runs of main
+# itself, and a newer run with the same overrides replaces it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.icpp-candid-ref }}-${{ inputs.icpp-demos-ref }}-${{ inputs.icpp-docs-ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' || inputs.icpp-candid-ref != '' || inputs.icpp-demos-ref != '' || inputs.icpp-docs-ref != '' }}
 
 permissions:
   contents: read

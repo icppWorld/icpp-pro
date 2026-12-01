@@ -69,7 +69,8 @@ def test__file_written_before_the_upgrade_shrinks_to_a_chunk_multiple(
     # Shrunk to 1 MiB, a multiple of 4096 bytes, the file keeps its data. A
     # file written by a canister built with icpp-pro <= 7.0.0rc2 has 4 KiB
     # V1 chunks, and stable-fs before 0.13.1 zeroed the last kept one:
-    # https://github.com/wasm-forge/stable-fs/issues/27. `make upgrade-test`
-    # upgrades from 7.0.0rc2 to cover it.
+    # https://github.com/wasm-forge/stable-fs/issues/27.
+    # `make upgrade-test-canister-upgrade-from-rc2` upgrades from 7.0.0rc2 to
+    # cover it.
     truncate_file(network, "truncated.bin", 1024 * 1024)
     assert_file(network, "truncated.bin", 1)

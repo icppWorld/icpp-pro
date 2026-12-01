@@ -149,7 +149,7 @@ it with every leg, the demos leg included; watch the run of that commit (a
 later push to `main` cancels it, and moves the commits to tag):
 
 ```bash
-gh run watch --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --event push --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 Every leg must pass on the icpp-pro and icpp-candid commits you are about to

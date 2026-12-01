@@ -224,7 +224,8 @@ jobs:
   # A released icpp-pro installs its own wasi-sdk and Rust toolchain on first
   # use, in folders of its own, so each build uses the toolchain it pins.
   upgrade:
-    name: upgrade
+    # Stable check names, whatever targets a leg runs
+    name: upgrade (${{ matrix.leg }})
     # Not on a tag push: release.yml publishes that version at the same time,
     # so "the latest release" would race it. The tag's commit was gated on main.
     if: github.ref_type != 'tag'

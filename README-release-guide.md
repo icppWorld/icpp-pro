@@ -62,9 +62,10 @@ the deep reviews, the fuzz run and the sibling verification (sections below).
 They must all pass on the exact commits that get tagged, so if a fix merges,
 run the fuzz run and the sibling verification again on the new commits, and
 wait for their CI (`cicd-ubuntu` with its upgrade test, `cicd-mac`,
-`cicd-wheel-test`) to pass. A fix that starts no icpp-pro CI run needs one
-started on `main`: an icpp-candid-only fix (icpp-candid has no CI of its own;
-icpp-pro's CI tests it), or an icpp-pro fix outside the workflows' paths:
+`cicd-wheel-test`) to pass. Each of the three needs a run on the new
+commits; a fix starts only the ones whose paths it changes, and an
+icpp-candid-only fix starts none (icpp-candid has no CI of its own; icpp-pro's
+CI tests it). When any of them did not start, start all three on `main`:
 
 ```bash
 ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done

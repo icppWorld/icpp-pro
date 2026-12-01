@@ -78,6 +78,18 @@ def validate_name(key: str, value: Any) -> None:
         sys.exit(1)
 
 
+def refuse_wasm_flags(table: str, d_in: Dict[Any, Any]) -> None:
+    """Exits with an ERROR when a table other than [build-wasm] sets wasm_flags,
+    which would otherwise be ignored."""
+    if "wasm_flags" in d_in:
+        typer.echo(
+            f"ERROR: 'wasm_flags' is not read in '{table}': put it in "
+            f"'[build-wasm]', where it applies to every wasm compile\n"
+            f"       {icpp_toml_path.resolve()}"
+        )
+        sys.exit(1)
+
+
 def read_build_wasm_table(d_in: Dict[Any, Any]) -> Dict[Any, Any]:
     """Reads and processes the '[build-wasm]' table."""
     d = {}
@@ -157,6 +169,9 @@ def read_libraries(
             sys.exit(1)
         seen_lib_names.add(library["lib_name"])
 
+        refuse_wasm_flags(
+            "[[build-library-native]]" if native else "[[build-library]]", library_in
+        )
         read_build_table_common(library, library_in)
         if native:
             # Opt-in: compile with the flags of the [[build-library]] section of
@@ -185,6 +200,7 @@ def read_libraries(
 def read_build_native_table(d_in: Dict[Any, Any]) -> Dict[Any, Any]:
     """Reads and processes the '[build-native]' table."""
     d: Dict[Any, Any] = {}
+    refuse_wasm_flags("[build-native]", d_in)
     icpp_toml_path_dir = icpp_toml_path.parent.resolve()
     d["cpp_include_dirs"] = [icpp_toml_path_dir / "native"]
     d["c_include_dirs"] = [icpp_toml_path_dir, icpp_toml_path_dir / "native"]

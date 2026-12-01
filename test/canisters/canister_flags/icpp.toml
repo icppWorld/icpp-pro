@@ -36,6 +36,10 @@ c_compile_flags_defaults = [
     "-D NDEBUG",
     "-D ICPP_VERBOSE=0",
 ]
+# A library, to check that wasm_flags reach its compile too
+[[build-library]]
+lib_name = "wasm_flags_check"
+c_paths = ["src/c/wasm_flags_check.c"]
 [build-native]
 cpp_paths = ["native/main.cpp"]
 cpp_include_dirs = []

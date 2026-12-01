@@ -46,7 +46,7 @@ make all-static
 (cd test/canisters/<touched> && icpp build-wasm)
 ```
 
-Do not run `make all-tests` or `make upgrade-test` locally: CI runs both on
+Do not run `make all-tests` or the upgrade tests locally: CI runs both on
 every icpp-pro push to the PR that changes code (`cicd-ubuntu`'s `upgrade` job is the
 upgrade test), and they must be green before merge. To debug a red upgrade
 leg, run its Makefile target alone (the guide names them).

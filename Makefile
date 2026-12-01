@@ -193,16 +193,9 @@ check-decoder-reads:
 
 # Backward-compatibility gate: a canister built & deployed with the released
 # icpp-pro must upgrade in place to a build from this dev tree, state intact.
-# CI runs each target below as a leg of cicd-ubuntu's `upgrade` job, on every
-# push; run them here only to debug a red leg.
-# canister_upgrade runs first: it needs no sibling repo and fails fast.
-# The runs go one at a time, also under make -j: each stops and cleans a
+# CI runs the targets below in the legs of cicd-ubuntu's `upgrade` job; run
+# one here only to debug its leg. Never two at once: each stops and cleans a
 # project-local network, and both canister_upgrade runs share one.
-.PHONY: upgrade-test
-upgrade-test:
-	$(MAKE) upgrade-test-canister-upgrade
-	$(MAKE) upgrade-test-canister-upgrade-from-rc2
-	$(MAKE) upgrade-test-demos-files
 
 # The released wasm's canister_pre_upgrade runs on a real replica here - the
 # one path all-tests' dev->dev upgrade cannot cover. Needs a release >= 6.1.0.

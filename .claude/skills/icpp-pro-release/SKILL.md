@@ -15,9 +15,9 @@ by section, in order. This skill only lists what is easy to get wrong.
   process (the guide's first section).
 - **No test runs on the laptop.** Every release gate is a CI run: the
   upgrade test (`cicd-ubuntu`'s `upgrade` legs), the sibling verification
-  (`siblings-verify`) and the 3.5-hour fuzz run. Never run
-  `make upgrade-test`, `siblings-verify-api`, `siblings-verify-full` or
-  `all-tests` locally; a red upgrade leg is debugged by running that one leg.
+  (`siblings-verify`) and the 3.5-hour fuzz run. Never run an
+  `upgrade-test-*` target, `siblings-verify-api`, `siblings-verify-full` or
+  `all-tests` locally during a release; debug a red leg from its CI log.
 - **Start the long work right after the version bump, in parallel:** the
   review-only PRs and their deep reviews, and `fuzz.yml` with
   `seconds=3600`. The version-bump push starts `siblings-verify`, demos leg

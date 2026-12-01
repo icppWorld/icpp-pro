@@ -225,6 +225,9 @@ jobs:
   # use, in folders of its own, so each build uses the toolchain it pins.
   upgrade:
     name: upgrade
+    # Not on a tag push: release.yml publishes that version at the same time,
+    # so "the latest release" would race it. The tag's commit was gated on main.
+    if: github.ref_type != 'tag'
     strategy:
       fail-fast: false
       matrix:
@@ -322,5 +325,6 @@ jobs:
         env:
           TARGETS: ${{ matrix.targets }}
         run: |
+          # -k: every target runs and reports, the leg fails if any does
           # shellcheck disable=SC2086 # one word per target
-          make $TARGETS
+          make -k $TARGETS

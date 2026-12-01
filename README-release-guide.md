@@ -62,14 +62,16 @@ the deep reviews, the fuzz run and the sibling verification (sections below).
 They must all pass on the exact commits that get tagged, so if a fix merges,
 run the fuzz run and the sibling verification again on the new commits, and
 wait for their CI (`cicd-ubuntu` with its upgrade test, `cicd-mac`,
-`cicd-wheel-test`) to pass. Each of the three needs a run that started after
-the last fix, in either repo, reached `main`. A fix starts only the workflows
-whose paths it changes, and an icpp-candid-only fix starts none (icpp-candid
-has no CI of its own; icpp-pro's CI tests it). Start on `main` each workflow
-that has no such run, and leave the others out of the command:
+`cicd-wheel-test`) to pass. Each of the three needs a passing run on `main`
+that started after the last fix (in either repo) reached `main`. A fix starts
+only the workflows whose paths it changes, and an icpp-candid-only fix starts
+none (icpp-candid has no CI of its own; icpp-pro's CI tests it). Start each
+workflow that has no such run, with `<workflows>` the list of them (e.g.
+`cicd-ubuntu cicd-mac cicd-wheel-test`), and start it again if a newer push
+cancels it:
 
 ```bash
-ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done
+ids=$(for w in <workflows>; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done
 ```
 
 ## Deep reviews of the release

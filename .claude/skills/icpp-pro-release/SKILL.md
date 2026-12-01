@@ -34,10 +34,11 @@ by section, in order. This skill only lists what is easy to get wrong.
   once on each review PR, and go on when it is rate-limited.
 - **A fix that merges moves the commits to tag:** CI, with its upgrade test,
   the fuzz run and the sibling verification must pass again on the new
-  commits. A fix starts only the CI workflows whose paths it changes, and an
-  icpp-candid-only fix starts none: when any of `cicd-ubuntu`, `cicd-mac` or
-  `cicd-wheel-test` did not start, start them on `main` (the guide has the
-  command).
+  commits. Each of `cicd-ubuntu`, `cicd-mac` and `cicd-wheel-test` needs a
+  run that started after the last fix, in either repo, reached `main`; a fix
+  starts only the workflows whose paths it changes, and an icpp-candid-only
+  fix starts none. Start on `main` each one that has no such run (the guide
+  has the command).
 - **Tag icpp-candid first,** and only once every gate of the guide's tag
   prerequisite has passed on the commits to tag (fuzz, `siblings-verify`, the
   upgrade test, CI, `make check-sibling-pins` but for the sibling pins).

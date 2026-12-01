@@ -198,13 +198,14 @@ their own workflows accept the refs (`workflow_call`).
   every such push. The demos leg takes about half an hour, so on a branch it
   runs only when icpp-demos or icpp-candid has a branch of the same name, a
   change that spans repos; every such push to `main` (a merge, a version
-  bump) and every dispatch runs it. A newer push cancels the older push run on the same branch, `main`
-  included; a dispatch has its own group, so a push never cancels it.
-  icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
-  CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
-  Contributing). By hand, e.g. on a branch for a full check before the merge,
-  or on `main` after a sibling merges, and watched:
-  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
+  bump) and every dispatch runs it. A newer push cancels the older push run
+  on the same branch, `main` included; a dispatch has its own group, so a push
+  never cancels it. icpp-candid has no CI of its own: for an icpp-candid
+  change, start icpp-pro's CI and `siblings-verify` on icpp-pro's branch of
+  the same name (README.md, Contributing). By hand, and watched, with
+  `<ref>` the branch for a full check before the merge, or `main` after a
+  sibling merges:
+  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <ref> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
 - **Which sibling commits:** each sibling's branch of the same name when one
   exists, else `main` (see Branching & PRs). The run resolves them to commits
   when it starts, and every leg tests those commits. So push the sibling's

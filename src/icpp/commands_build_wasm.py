@@ -148,7 +148,7 @@ def build_wasm(
             f"{shlex.quote(str(config_default.WASM_CPP))} "
             f"{config_default.WASM_CPP_REQUIRED_FLAGS} "
             f"{cpp_compile_flags_defaults_s} "
-            f"{wasm_flags_s} "
+            f"{wasm_flags_s}"
         )
         return cmd
 
@@ -157,7 +157,7 @@ def build_wasm(
             f"{shlex.quote(str(config_default.WASM_C))} "
             f"{config_default.WASM_C_REQUIRED_FLAGS} "
             f"{c_compile_flags_defaults_s} "
-            f"{wasm_flags_s} "
+            f"{wasm_flags_s}"
         )
         return cmd
 

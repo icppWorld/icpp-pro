@@ -144,7 +144,7 @@ def build_library(
                 f"{shlex.quote(str(config_default.WASM_CPP))} "
                 f"{config_default.WASM_CPP_REQUIRED_FLAGS} "
                 f"{cpp_compile_flags_defaults_s} "
-                f"{wasm_flags_s} "
+                f"{wasm_flags_s}"
                 f"{cpp_include_flags} "
                 f"{cpp_compile_flags_s} "
             )
@@ -153,7 +153,7 @@ def build_library(
                 f"{shlex.quote(str(config_default.WASM_C))} "
                 f"{config_default.WASM_C_REQUIRED_FLAGS} "
                 f"{c_compile_flags_defaults_s} "
-                f"{wasm_flags_s} "
+                f"{wasm_flags_s}"
                 f"{c_include_flags} {c_compile_flags_s} "
             )
 

@@ -827,7 +827,7 @@ def test__ic_candid_gets_the_default_flags_of_build_wasm(
 
 
 @pytest.mark.parametrize(
-    "table", ["[build-native]", "[[build-library]]", "[[build-library-native]]"]
+    "table", ["", "[build-native]", "[[build-library]]", "[[build-library-native]]"]
 )
 def test__wasm_flags_outside_build_wasm_exits(
     project: Path,
@@ -836,10 +836,15 @@ def test__wasm_flags_outside_build_wasm_exits(
     table: str,
 ) -> None:
     del project
-    toml_text = WASM_TABLE + f"\n{table}\n"
-    if "library" in table:
-        toml_text += 'lib_name = "libhello"\n'
-    toml_text += 'wasm_flags = ["-msimd128"]\n'
+    if table:
+        toml_text = WASM_TABLE + f"\n{table}\n"
+        if "library" in table:
+            toml_text += 'lib_name = "libhello"\n'
+        toml_text += 'wasm_flags = ["-msimd128"]\n'
+        where = f"'{table}'"
+    else:
+        toml_text = 'wasm_flags = ["-msimd128"]\n' + WASM_TABLE
+        where = "the top level"
     with pytest.raises(SystemExit):
         load_icpp_toml(monkeypatch, toml_text)
-    assert f"'wasm_flags' is not read in '{table}'" in capsys.readouterr().out
+    assert f"'wasm_flags' is not read in {where}" in capsys.readouterr().out

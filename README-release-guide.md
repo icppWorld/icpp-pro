@@ -24,7 +24,9 @@ The `gh` commands below watch the run that `gh workflow run` creates, from the
 URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
 `gh --version` (2.103 works) and upgrade first. They wait 10 seconds before
 watching: a run watched the moment it is created has no jobs yet, and
-`gh run watch` returns at once.
+`gh run watch` returns at once. They poll once a minute (`--interval 60`): by
+default `gh run watch` polls every 3 seconds, and two watches over the fuzz run
+used up the account's GitHub API limit (5,000 requests an hour, 2026-12-01).
 
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
@@ -64,7 +66,7 @@ new commits, and wait for their CI (`cicd-ubuntu`, `cicd-mac`,
 tests it, and an icpp-candid-only fix does not start it, so start it on `main`:
 
 ```bash
-ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch -R icppWorld/icpp-pro $id; done
+ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done
 ```
 
 ## Deep reviews of the release
@@ -147,7 +149,7 @@ README-feature-guide.md, Ceremony 4). The version-bump push to `main` starts
 it; watch the run of that commit:
 
 ```bash
-gh run watch -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 Every leg must pass on the icpp-pro and icpp-candid commits you are about to
@@ -158,7 +160,7 @@ merged in icpp-candid only), start one and watch it; `gh workflow run` prints
 the URL of the run it creates:
 
 ```bash
-id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id
+id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
 ```
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
@@ -174,7 +176,7 @@ total, from the manually triggered `fuzz` workflow:
 
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
-id=$(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id
+id=$(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
 ```
 
 It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
@@ -224,7 +226,7 @@ git push origin vx.y.z
 Watch the run to completion — **a red leg means nothing was published**:
 
 ```bash
-gh run watch -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --interval 60 -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 The run of the tag takes a few seconds to show up in `gh run list`.

@@ -17,15 +17,23 @@ start icpp-pro's CI and this check on icpp-pro's branch of the same name
 an icpp-candid change:
 
 ```bash
-id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id
+id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
 ```
 
 `gh workflow run` prints the URL of the run it creates, so this watches that
 run; older `gh` releases (2.83 and before) print nothing, so check
 `gh --version` (2.103 works). The 10-second wait is needed: a run watched the
-moment it is created has no jobs yet, and `gh run watch` returns at once. For a change in a sibling only, icpp-pro has no branch of that name: run
-it on `main` with an override for each sibling that has the branch (guide
-Ceremony 4), e.g. `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`. The run resolves the sibling refs when it starts: push them first.
+moment it is created has no jobs yet, and `gh run watch` returns at once.
+`--interval 60` keeps a long watch under the GitHub API limit (the default
+polls every 3 seconds).
+
+For a change in a sibling only, icpp-pro has no branch of that name: run it on
+`main` with an override for each sibling that has the branch (guide
+Ceremony 4), e.g. `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`.
+The run resolves the sibling refs to commits when it starts, and every leg
+tests those commits: push the sibling branches first, and after a sibling fix
+start a new run or re-run all jobs (re-running only the failed jobs tests the
+old commits again).
 
 Each sibling is tested at its branch of the same name, else `main`; a dispatch
 can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or

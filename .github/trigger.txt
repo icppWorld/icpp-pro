@@ -3,3 +3,4 @@
 # Trigger full matrix for the 5.5.0 release (dfx -> icp-cli).
 # Docs-only PR: start the required checks (README.md, Contributing).
 # Second docs-only push of PR #136: start the required checks again.
+# PR #139 changes no path of cicd-*.yml: start the required checks.

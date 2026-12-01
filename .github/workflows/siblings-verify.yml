@@ -59,9 +59,9 @@ jobs:
   refs:
     runs-on: ubuntu-latest
     outputs:
-      icpp-candid: ${{ steps.icpp-candid.outputs.ref }}
-      icpp-demos: ${{ steps.icpp-demos.outputs.ref }}
-      icpp-docs: ${{ steps.icpp-docs.outputs.ref }}
+      icpp-candid: ${{ steps.commits.outputs.icpp-candid }}
+      icpp-demos: ${{ steps.commits.outputs.icpp-demos }}
+      icpp-docs: ${{ steps.commits.outputs.icpp-docs }}
     steps:
       - name: checkout icpp-pro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,6 +87,64 @@ jobs:
         with:
           repository: icppWorld/icpp-docs
           override: ${{ inputs.icpp-docs-ref }}
+
+      # Each ref resolved once, to the commit it points to now: the legs check
+      # out these commits, so they test the same ones even when a branch moves
+      # during the run. actions/checkout resolves each ref; sparse, as only its
+      # commit is needed. Re-running only the failed legs keeps these commits:
+      # after a sibling fix, re-run all jobs.
+      - name: checkout icpp-candid
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-candid
+          path: icpp-candid
+          ref: ${{ steps.icpp-candid.outputs.ref }}
+          sparse-checkout: /README.md
+          sparse-checkout-cone-mode: false
+
+      - name: checkout icpp-demos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-demos
+          path: icpp-demos
+          ref: ${{ steps.icpp-demos.outputs.ref }}
+          sparse-checkout: /README.md
+          sparse-checkout-cone-mode: false
+
+      - name: checkout icpp-docs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-docs
+          path: icpp-docs
+          ref: ${{ steps.icpp-docs.outputs.ref }}
+          sparse-checkout: /README.md
+          sparse-checkout-cone-mode: false
+
+      # The commits, and the refs they came from on the run's summary page
+      - name: pin the sibling commits
+        id: commits
+        env:
+          REF_ICPP_CANDID: ${{ steps.icpp-candid.outputs.ref }}
+          REF_ICPP_DEMOS: ${{ steps.icpp-demos.outputs.ref }}
+          REF_ICPP_DOCS: ${{ steps.icpp-docs.outputs.ref }}
+        run: |
+          set -euo pipefail
+          commit() {
+            local sha
+            sha=$(git -C "$1" rev-parse HEAD)
+            echo "$1=$sha" >> "$GITHUB_OUTPUT"
+            echo "| $1 | $2 | $sha |" >> "$GITHUB_STEP_SUMMARY"
+          }
+          {
+            echo "| Sibling | Ref | Commit |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          commit icpp-candid "$REF_ICPP_CANDID"
+          commit icpp-demos "$REF_ICPP_DEMOS"
+          commit icpp-docs "$REF_ICPP_DOCS"
 
   # The docs pull real source files from icpp-pro and icpp-demos by relative
   # path. icpp-docs' strict build fails when an included `// docs start:`

@@ -171,8 +171,8 @@ implementing, testing, and releasing features — including the
 backward-compatibility rule (additive only; canisters built with the previous
 release must upgrade as-is, enforced by the `upgrade` job of `cicd-ubuntu.yml`
 on every icpp-pro push that changes code) and the sibling verification
-(`siblings-verify.yml`). Both run in CI; on the laptop, run at most one
-upgrade leg's failing target, to debug it.
+(`siblings-verify.yml`). Both run in CI; to debug a red upgrade leg on the
+laptop, run its failing Makefile targets one at a time.
 Reviews are defined once, in README.md's Contributing section; releases in
 README-release-guide.md.
 The skills `icpp-pro-new-feature`, `icpp-pro-verify-siblings`, and

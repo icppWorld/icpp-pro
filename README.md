@@ -56,11 +56,13 @@ The source code is open source and available at:
   branch when icpp-demos or icpp-candid has a branch of the same name
   (README-feature-guide.md, Ceremony 4). icpp-candid has no CI of its own:
   for an icpp-candid change, push its branch first, then icpp-pro's branch of
-  the same name. A workflow that this push did not start
-  (its paths did not change), or that started before the icpp-candid branch
-  existed, you start on icpp-pro's branch by hand, without ref overrides, and
-  watch it; it cancels the earlier run of that workflow on that branch. The workflows are
-  `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and `siblings-verify`:
+  the same name. A workflow that this push did not start (its paths did not
+  change), or that started before the icpp-candid branch existed, you start
+  on icpp-pro's branch by hand, without ref overrides, and watch it. For
+  `cicd-*` it cancels the earlier run on that branch; a `siblings-verify`
+  dispatch runs beside the push run, and the dispatch is the one that counts.
+  The workflows are `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and
+  `siblings-verify`:
   `id=$(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
   Until they pass, the icpp-candid pull request has not been tested.
 - The required checks (`all-ubuntu`, `all-mac`) count only from runs a push

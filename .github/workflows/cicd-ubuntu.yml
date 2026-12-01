@@ -218,10 +218,11 @@ jobs:
 
   # The backward-compatibility gate (README-feature-guide.md): a canister built
   # and deployed with an earlier release upgrades in place to a build of this
-  # commit, with its state intact. It runs on every branch push and dispatch
-  # of this workflow (not on a tag, see below), so a break shows up in the PR
-  # that causes it, not at release. One leg per
-  # canister, in parallel; a leg runs its Makefile targets one after the other.
+  # commit, with its state intact. It runs in every run of this workflow (a
+  # branch push that changes the paths above, or a dispatch; not a tag, see
+  # below), so a break shows up in the PR that causes it, not at release. One
+  # leg per canister, in parallel; a leg runs its Makefile targets one after
+  # the other.
   # A released icpp-pro installs its own wasi-sdk and Rust toolchain on first
   # use, in folders of its own, so each build uses the toolchain it pins.
   upgrade:

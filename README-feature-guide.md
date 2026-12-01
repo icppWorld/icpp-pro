@@ -139,8 +139,8 @@ deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 `upgrade` job of `cicd-ubuntu`, one leg per canister below, in parallel. A
 break shows up in the PR that causes it, and the release needs no local run.
 An icpp-candid change is tested once icpp-pro's CI runs on its branch of the
-same name (README.md, Contributing). To debug a red leg, run its failing
-Makefile target locally (named below; a leg can run two), one at a time.
+same name (README.md, Contributing). To debug a red leg locally, run its
+failing Makefile targets one at a time (named below; a leg can run two).
 
 It upgrades two canisters, `canister_upgrade` twice:
 

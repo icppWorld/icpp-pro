@@ -34,9 +34,8 @@ by section, in order. This skill only lists what is easy to get wrong.
   once on each review PR, and go on when it is rate-limited.
 - **A fix that merges moves the commits to tag:** CI, with its upgrade test,
   the fuzz run and the sibling verification must pass again on the new
-  commits. icpp-candid
-  has no CI of its own: after an icpp-candid-only fix, start icpp-pro's CI on
-  `main` too (the guide has the command).
+  commits. icpp-candid has no CI of its own: after an icpp-candid-only fix,
+  start icpp-pro's CI on `main` too (the guide has the command).
 - **Tag icpp-candid first,** and only once every gate of the guide's tag
   prerequisite has passed on the commits to tag (fuzz, `siblings-verify`, the
   upgrade test, CI, `make check-sibling-pins` but for the sibling pins).

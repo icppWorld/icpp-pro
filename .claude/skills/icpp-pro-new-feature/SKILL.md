@@ -1,6 +1,6 @@
 ---
 name: icpp-pro-new-feature
-description: The per-feature ceremony loop for icpp-pro — plan with a compatibility assessment, implement all five layers (ic0 binding, mock, IC_API, test canister, docs), test including the released-to-dev upgrade gate, and track progress on the roadmap
+description: The per-feature ceremony loop for icpp-pro — plan with a compatibility assessment, implement all five layers (ic0 binding, mock, IC_API, test canister, docs), test (the released-to-dev upgrade gate runs in CI), and track progress on the roadmap
 disable-model-invocation: false
 user-invocable: true
 ---

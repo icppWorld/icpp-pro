@@ -7,8 +7,6 @@ description: >
   (v7.2.0) finds the sibling's tag of that name. Without that tag, the run
   fails when require-tag is "true", else it uses main. The ref is resolved
   when the run starts: push the sibling's branch before icpp-pro's, or re-run.
-  It is also resolved to its commit, so the jobs of one run that each check
-  out the sibling test the same commit, even when the branch moves meanwhile.
 
 inputs:
   repository:
@@ -30,9 +28,6 @@ outputs:
   ref:
     description: The ref to check out
     value: ${{ steps.resolve.outputs.ref }}
-  sha:
-    description: The commit that ref points to when the run starts
-    value: ${{ steps.resolve.outputs.sha }}
 
 runs:
   using: composite
@@ -47,10 +42,8 @@ runs:
         # A tag run looks for the sibling's tag, a branch run for its branch:
         # the full ref, so checkout never takes a branch for a tag of that name
         KIND: ${{ github.ref_type == 'tag' && 'tags' || 'heads' }}
-        GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        tries=3
         case "$REQUIRE_TAG" in
           true | false | "") ;;
           *) echo "::error::require-tag must be \"true\" or \"false\""; exit 1 ;;
@@ -63,6 +56,7 @@ runs:
           # ls-remote: 0 found, 2 not found, anything else is an error. An
           # error must fail the run: falling back to main would test the
           # wrong pair and say nothing. Retried, for a transient network error.
+          tries=3
           for ((attempt = 1; ; attempt++)); do
             status=0
             refs=$(git ls-remote --exit-code "https://github.com/$REPOSITORY" "$want") || status=$?
@@ -83,17 +77,5 @@ runs:
             exit 1
           fi
         fi
-        # The commit of that ref (a branch, a tag, or a commit given as the
-        # override). The API takes heads/<name> and tags/<name>, not refs/...
-        for ((attempt = 1; ; attempt++)); do
-          sha=$(gh api "repos/$REPOSITORY/commits/${ref#refs/}" --jq .sha) && break
-          if [ "$attempt" -ge "$tries" ]; then
-            echo "::error::cannot resolve $REPOSITORY ref $ref to a commit ($tries attempts)"
-            exit 1
-          fi
-          echo "resolving $REPOSITORY ref $ref failed, retrying"
-          sleep 10
-        done
-        echo "$REPOSITORY ref: $ref, commit: $sha"
+        echo "$REPOSITORY ref: $ref"
         echo "ref=$ref" >> "$GITHUB_OUTPUT"
-        echo "sha=$sha" >> "$GITHUB_OUTPUT"

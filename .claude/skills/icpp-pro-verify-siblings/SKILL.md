@@ -25,9 +25,13 @@ run; older `gh` releases (2.83 and before) print nothing, so check
 `gh --version` (2.103 works). The 10-second wait is needed: a run watched the
 moment it is created has no jobs yet, and `gh run watch` returns at once.
 `--interval 60` keeps a long watch under the GitHub API limit (the default
-polls every 3 seconds). For a change in a sibling only, icpp-pro has no branch of that name: run
-it on `main` with an override for each sibling that has the branch (guide
-Ceremony 4), e.g. `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`. The run resolves the sibling refs when it starts: push them first.
+polls every 3 seconds).
+
+For a change in a sibling only, icpp-pro has no branch of that name: run it on
+`main` with an override for each sibling that has the branch (guide
+Ceremony 4), e.g. `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`.
+The run resolves the sibling refs to commits when it starts, and every leg
+tests those commits: push the sibling branches first.
 
 Each sibling is tested at its branch of the same name, else `main`; a dispatch
 can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or

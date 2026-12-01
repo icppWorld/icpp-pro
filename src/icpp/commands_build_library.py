@@ -98,6 +98,8 @@ def build_library(
         typer.echo(file)
         run_shell_cmd(cmd, cwd=path)
 
+    wasm_flags_s = icpp_toml.build_wasm["wasm_flags_s"]
+
     for library in icpp_toml.libraries:
         if (lib_name is None) or (lib_name == library["lib_name"]):
             full_lib_name = f"{library['lib_name']}{config_default.WASM_AR_EXT}"
@@ -138,7 +140,6 @@ def build_library(
                 if library["overwrite_default_CFLAGS"]
                 else config_default.WASM_CFLAGS
             )
-            wasm_flags_s = icpp_toml.build_wasm["wasm_flags_s"]
 
             cpp_compile_cmd_mine = (
                 f"{shlex.quote(str(config_default.WASM_CPP))} "

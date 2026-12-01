@@ -67,8 +67,7 @@ that started after the last fix (in either repo) reached `main`. A fix starts
 only the workflows whose paths it changes, and an icpp-candid-only fix starts
 none (icpp-candid has no CI of its own; icpp-pro's CI tests it). Start each
 workflow that has no such run, with `<workflows>` the list of them (e.g.
-`cicd-ubuntu cicd-mac cicd-wheel-test`), and start it again if a newer push
-cancels it:
+`cicd-ubuntu cicd-mac cicd-wheel-test`):
 
 ```bash
 ids=$(for w in <workflows>; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done

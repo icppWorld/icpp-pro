@@ -305,6 +305,8 @@ jobs:
             make install-python
           fi
           make install-clang-ubuntu
+          # The builds would install these on first use; installing them here
+          # keeps a toolchain failure apart from an upgrade failure
           icpp install-wasi-sdk
           icpp install-rust
 

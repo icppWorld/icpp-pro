@@ -12,7 +12,8 @@ user-invocable: true
 The sibling check runs in CI (`.github/workflows/siblings-verify.yml`), by
 itself on an icpp-pro push that changes its source, scripts or build files.
 The docs leg runs on every such push. The demos leg runs on `main`, on a
-dispatch, and on a branch only when icpp-demos has a branch of the same name.
+dispatch, and on a branch only when icpp-demos or icpp-candid has a branch of
+the same name.
 icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
 CI and this check on icpp-pro's branch of the same name (README.md,
 Contributing). A dispatch always runs every leg: run it by hand on an icpp-pro

@@ -28,8 +28,9 @@ requirements.txt, for build-time hooks like a post_wasm optimizer). The
 deploy identity comes from ${ICPP_PRO_TEST_IDENTITY}; the Makefile exports
 it.
 
-Usage:
-    make upgrade-test
+Usage (CI runs each upgrade-test-<test> target as a leg of cicd-ubuntu's
+`upgrade` job; locally, run one target to debug its leg):
+    make upgrade-test-canister-upgrade
     python -m scripts.upgrade_test [--canister-dir DIR] [--released-version X.Y.Z]
 """
 
@@ -158,8 +159,8 @@ def main() -> int:
             f"ERROR: ${IDENTITY_ENV_VAR} is not set.\n"
             f"       It names the identity the canister is deployed with and\n"
             f"       the tests run as. Run this through the Makefile, which\n"
-            f"       exports it:\n\n"
-            f"         make upgrade-test\n"
+            f"       exports it, one target at a time, e.g.:\n\n"
+            f"         make upgrade-test-canister-upgrade\n"
         )
         return 1
 

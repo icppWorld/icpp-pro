@@ -137,8 +137,9 @@ deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 
 **Upgrade test** — CI runs it on every push that changes code: the `upgrade`
 job of `cicd-ubuntu`, one leg per canister below, in parallel. A break shows
-up in the PR that causes it, and the release needs no local run. `make
-upgrade-test` runs the same three locally, e.g. to debug a red leg.
+up in the PR that causes it, and the release needs no local run. To debug a
+red leg, run that one leg locally: `make upgrade-test-<test>`, the name of the
+leg.
 
 It upgrades two canisters, `canister_upgrade` twice:
 
@@ -194,9 +195,10 @@ their own workflows accept the refs (`workflow_call`).
   `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
   `.github/actions/` or the workflow. The docs leg takes seconds and runs on
   every such push. The demos leg takes about half an hour, so on a branch it
-  runs only when icpp-demos has a branch of the same name, a change that spans
-  repos; every push to `main` (a merge, a version bump) and every dispatch runs
-  it. A newer run on the same branch, `main` included, cancels the older one.
+  runs only when icpp-demos or icpp-candid has a branch of the same name, a
+  change that spans repos; every push to `main` (a merge, a version bump) and every dispatch runs
+  it. A newer push cancels the older push run on the same branch, `main`
+  included; a dispatch has its own group, so a push never cancels it.
   icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
   CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
   Contributing). By hand, e.g. on a branch for a full check before the merge,

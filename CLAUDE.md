@@ -171,7 +171,7 @@ implementing, testing, and releasing features — including the
 backward-compatibility rule (additive only; canisters built with the previous
 release must upgrade as-is, enforced by the `upgrade` job of `cicd-ubuntu.yml`
 on every push) and the sibling verification (`siblings-verify.yml`). Both run
-in CI, never on the laptop.
+in CI; on the laptop, run at most one upgrade leg, to debug it.
 Reviews are defined once, in README.md's Contributing section; releases in
 README-release-guide.md.
 The skills `icpp-pro-new-feature`, `icpp-pro-verify-siblings`, and

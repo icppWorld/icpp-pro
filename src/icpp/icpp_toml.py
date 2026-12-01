@@ -135,7 +135,8 @@ def read_build_wasm_table(d_in: Dict[Any, Any]) -> Dict[Any, Any]:
             f"       {icpp_toml_path.resolve()}"
         )
         sys.exit(1)
-    d["wasm_flags_s"] = " ".join(d["wasm_flags"]) + " "
+    # "" when empty, so the compile commands stay as they were without it
+    d["wasm_flags_s"] = "".join(f"{x} " for x in d["wasm_flags"])
 
     icpp_toml_path_dir = icpp_toml_path.parent.resolve()
     d["cpp_include_dirs"] = [icpp_toml_path_dir, icpp_toml_path_dir / "src"]
@@ -361,7 +362,7 @@ with open(icpp_toml_path, "rb") as f:
     data = tomllib.load(f)
 
 validate(data)
-refuse_wasm_flags("the top level, outside any table,", data)
+refuse_wasm_flags("the top level, outside any table", data)
 
 build_wasm: Dict[Any, Any] = read_build_wasm_table(data.get("build-wasm", {}))
 build_native: Dict[Any, Any] = read_build_native_table(data.get("build-native", {}))

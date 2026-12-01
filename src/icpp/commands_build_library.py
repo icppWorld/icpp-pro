@@ -72,10 +72,6 @@ def build_library(
     # ----------------------------------------------------------------------
     # build-library/lib_name
 
-    cpp_compile_flags_defaults_s = config_default.WASM_CPPFLAGS
-    # cpp_link_flags_defaults_s = config_default.WASM_LDFLAGS
-    c_compile_flags_defaults_s = config_default.WASM_CFLAGS
-
     def cpp_compile_file_mine(file: str, cpp_compile_cmd: str, path: Path) -> None:
         # ensure unique *.o names, even if file has same name in a subdirectory
         # pylint: disable=no-member
@@ -101,6 +97,8 @@ def build_library(
         )
         typer.echo(file)
         run_shell_cmd(cmd, cwd=path)
+
+    wasm_flags_s = icpp_toml.build_wasm["wasm_flags_s"]
 
     for library in icpp_toml.libraries:
         if (lib_name is None) or (lib_name == library["lib_name"]):
@@ -131,17 +129,23 @@ def build_library(
             c_include_flags = library["c_include_flags"]
             c_compile_flags_s = library["c_compile_flags_s"]
 
-            if library["overwrite_default_CPPFLAGS"]:
-                cpp_compile_flags_defaults_s = library["cpp_compile_flags_defaults_s"]
-            # if library["overwrite_default_LDFLAGS"]:
-            #     cpp_link_flags_defaults_s = library["cpp_link_flags_defaults_s"]
-            if library["overwrite_default_CFLAGS"]:
-                c_compile_flags_defaults_s = library["c_compile_flags_defaults_s"]
+            # The defaults of this library, never those of the one before it
+            cpp_compile_flags_defaults_s = (
+                library["cpp_compile_flags_defaults_s"]
+                if library["overwrite_default_CPPFLAGS"]
+                else config_default.WASM_CPPFLAGS
+            )
+            c_compile_flags_defaults_s = (
+                library["c_compile_flags_defaults_s"]
+                if library["overwrite_default_CFLAGS"]
+                else config_default.WASM_CFLAGS
+            )
 
             cpp_compile_cmd_mine = (
                 f"{shlex.quote(str(config_default.WASM_CPP))} "
                 f"{config_default.WASM_CPP_REQUIRED_FLAGS} "
                 f"{cpp_compile_flags_defaults_s} "
+                f"{wasm_flags_s}"
                 f"{cpp_include_flags} "
                 f"{cpp_compile_flags_s} "
             )
@@ -150,6 +154,7 @@ def build_library(
                 f"{shlex.quote(str(config_default.WASM_C))} "
                 f"{config_default.WASM_C_REQUIRED_FLAGS} "
                 f"{c_compile_flags_defaults_s} "
+                f"{wasm_flags_s}"
                 f"{c_include_flags} {c_compile_flags_s} "
             )
 

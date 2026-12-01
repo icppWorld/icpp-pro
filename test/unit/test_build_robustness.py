@@ -9,7 +9,9 @@ Regressions:
 - a project file named like a module icpp imports, eg. `tomllib.py`, was
   imported instead of it;
 - `--to-compile mine-no-lib` linked the libraries an older icpp built;
-- a native library did not get the compile flags of its [[build-library]].
+- a native library did not get the compile flags of its [[build-library]];
+- a library was compiled with the default flags of the library before it,
+  and `__ic_candid__` with those of the last one.
 """
 
 # pylint: disable=missing-function-docstring, import-outside-toplevel, redefined-outer-name
@@ -639,3 +641,210 @@ def test__a_bad_stable_fs_chunk_size_exits(
     assert "'stable_fs_chunk_size' in '[build-wasm]' must be one of" in (
         capsys.readouterr().out
     )
+
+
+# ---------------------------------------------------------------------------
+# The default flags of each library, and the wasm-only flags
+
+
+def stub_compiles_by_library(
+    monkeypatch: pytest.MonkeyPatch, module: str
+) -> Dict[str, Dict[str, str]]:
+    """The compiles of a library build only record their compile commands, by
+    library folder and language ("cpp" or "c")."""
+    commands: Dict[str, Dict[str, str]] = {}
+
+    def record(fn: Any, files: list[str]) -> None:
+        del files
+        language = "cpp" if "cpp_compile_cmd" in fn.keywords else "c"
+        commands.setdefault(fn.keywords["path"].name, {})[language] = fn.keywords[
+            f"{language}_compile_cmd"
+        ]
+
+    monkeypatch.setattr(f"icpp.{module}.run_in_parallel", record)
+    monkeypatch.setattr(f"icpp.{module}.run_shell_cmd", lambda *_a, **_k: "")
+    return commands
+
+
+def write_two_libraries(project: Path) -> str:
+    """Two libraries with C++ and C files: libfirst sets its own default flags
+    for the wasm and the native build, libsecond does not."""
+    for name in ["first", "second"]:
+        (project / "src" / f"{name}.cpp").write_text("", encoding="utf-8")
+        (project / "src" / f"{name}.c").write_text("", encoding="utf-8")
+    first_defaults = (
+        'cpp_compile_flags_defaults = ["-DFIRST_CPP_DEFAULTS"]\n'
+        'c_compile_flags_defaults = ["-DFIRST_C_DEFAULTS"]\n'
+    )
+    return (
+        '\n[[build-library]]\nlib_name = "libfirst"\n'
+        'cpp_paths = ["src/first.cpp"]\nc_paths = ["src/first.c"]\n'
+        'cpp_compile_flags = ["-DFIRST_CPP_FLAGS"]\n'
+        + first_defaults
+        + '\n[[build-library]]\nlib_name = "libsecond"\n'
+        'cpp_paths = ["src/second.cpp"]\nc_paths = ["src/second.c"]\n'
+        '\n[[build-library-native]]\nlib_name = "libfirst"\n' + first_defaults
+    )
+
+
+@pytest.mark.parametrize(
+    "module, cpp_defaults, c_defaults",
+    [
+        ("build_library", "WASM_CPPFLAGS", "WASM_CFLAGS"),
+        ("build_library_native", "NATIVE_CPPFLAGS", "NATIVE_CFLAGS"),
+    ],
+)
+def test__each_library_gets_its_own_default_flags(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    module: str,
+    cpp_defaults: str,
+    c_defaults: str,
+) -> None:
+    load_icpp_toml(monkeypatch, WASM_TABLE + write_two_libraries(project))
+    commands = stub_compiles_by_library(monkeypatch, f"commands_{module}")
+    command = importlib.import_module(f"icpp.commands_{module}")
+    inspect.unwrap(getattr(command, module))()
+
+    first = commands["libfirst"]
+    assert "-DFIRST_CPP_DEFAULTS" in first["cpp"]
+    assert "-DFIRST_C_DEFAULTS" in first["c"]
+    assert getattr(config_default, cpp_defaults) not in first["cpp"]
+    assert getattr(config_default, c_defaults) not in first["c"]
+
+    # The libraries after it, __ic_candid__ last, get the built-in defaults:
+    # [build-wasm] and [build-native] set none here
+    for lib_name in ["libsecond", "__ic_candid__"]:
+        assert "cpp" in commands[lib_name]
+        for language, cmd in commands[lib_name].items():
+            assert "FIRST_" not in cmd
+            defaults = cpp_defaults if language == "cpp" else c_defaults
+            assert getattr(config_default, defaults) in cmd
+
+
+@pytest.mark.parametrize("module", ["build_library", "build_library_native"])
+def test__wasm_flags_reach_every_wasm_library_and_no_native_one(
+    project: Path, monkeypatch: pytest.MonkeyPatch, module: str
+) -> None:
+    toml_text = WASM_TABLE + 'wasm_flags = ["-msimd128", "-DWASM_ONLY"]\n'
+    load_icpp_toml(monkeypatch, toml_text + write_two_libraries(project))
+    commands = stub_compiles_by_library(monkeypatch, f"commands_{module}")
+    command = importlib.import_module(f"icpp.commands_{module}")
+    inspect.unwrap(getattr(command, module))()
+
+    assert set(commands) == {"libfirst", "libsecond", "__ic_candid__"}
+    for by_language in commands.values():
+        for cmd in by_language.values():
+            if module == "build_library":
+                assert "-msimd128 -DWASM_ONLY" in cmd
+            else:
+                assert "-msimd128" not in cmd
+                assert "WASM_ONLY" not in cmd
+    if module == "build_library":
+        # After a library's own defaults, before its own flags
+        cmd = commands["libfirst"]["cpp"]
+        assert cmd.index("-DFIRST_CPP_DEFAULTS") < cmd.index("-msimd128")
+        assert cmd.index("-msimd128") < cmd.index("-DFIRST_CPP_FLAGS")
+
+
+class LinkStarted(BaseException):
+    """Stops the canister build at its link. Not an Exception, which the build
+    would catch and turn into an exit."""
+
+
+def test__wasm_flags_reach_every_compile_of_the_canister(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from icpp import commands_build_wasm
+
+    (project / "src" / "my_canister.cpp").write_text("", encoding="utf-8")
+    (project / "src" / "helper.c").write_text("", encoding="utf-8")
+    (project / "src" / "my_canister.did").write_text("service : {}", "utf-8")
+    toml_text = WASM_TABLE + 'c_paths = ["src/*.c"]\nwasm_flags = ["-msimd128"]\n'
+    load_icpp_toml(monkeypatch, toml_text)
+    # The libraries were built by this version: the build reuses them
+    folder = project / "build-library" / "__ic_candid__"
+    folder.mkdir(parents=True)
+    (folder / f"__ic_candid__{config_default.WASM_AR_EXT}").write_text("", "utf-8")
+    stamp_of(project, "build-library", "__ic_candid__").write_text(
+        icpp.__version__, "utf-8"
+    )
+
+    commands: list[str] = []
+
+    def run(cmd: str, **_kwargs: Any) -> str:
+        if "*.o" in cmd:
+            raise LinkStarted
+        commands.append(cmd)
+        return ""
+
+    monkeypatch.setattr(commands_build_wasm, "run_shell_cmd", run)
+    monkeypatch.setattr(
+        commands_build_wasm,
+        "run_in_parallel",
+        lambda fn, files: [fn(file) for file in files],
+    )
+    with pytest.raises(LinkStarted):
+        inspect.unwrap(commands_build_wasm.build_wasm)(to_compile="mine-no-lib")
+
+    # The chunk-size file, the C++ file and the C file
+    assert len(commands) == 3
+    assert all("-msimd128" in cmd for cmd in commands)
+
+
+@pytest.mark.parametrize("value", ['"-msimd128"', "[1]", "true", '[["-msimd128"]]'])
+def test__wasm_flags_must_be_a_list_of_strings(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    value: str,
+) -> None:
+    del project
+    with pytest.raises(SystemExit):
+        load_icpp_toml(monkeypatch, WASM_TABLE + f"wasm_flags = {value}\n")
+    assert "'wasm_flags' in '[build-wasm]' must be a list of strings" in (
+        capsys.readouterr().out
+    )
+
+
+def test__ic_candid_gets_the_default_flags_of_build_wasm(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from icpp.commands_build_library import build_library
+
+    toml_text = WASM_TABLE + (
+        'cpp_compile_flags_defaults = ["-DWASM_CPP_DEFAULTS"]\n'
+        'c_compile_flags_defaults = ["-DWASM_C_DEFAULTS"]\n'
+    )
+    load_icpp_toml(monkeypatch, toml_text + write_two_libraries(project))
+    commands = stub_compiles_by_library(monkeypatch, "commands_build_library")
+    inspect.unwrap(build_library)()
+    assert "-DWASM_CPP_DEFAULTS" in commands["__ic_candid__"]["cpp"]
+    assert "-DWASM_C_DEFAULTS" in commands["__ic_candid__"]["c"]
+    # The [[build-library]] sections do not get them
+    assert "WASM_CPP_DEFAULTS" not in commands["libsecond"]["cpp"]
+    assert config_default.WASM_CPPFLAGS in commands["libsecond"]["cpp"]
+
+
+@pytest.mark.parametrize(
+    "table", ["", "[build-native]", "[[build-library]]", "[[build-library-native]]"]
+)
+def test__wasm_flags_outside_build_wasm_exits(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    table: str,
+) -> None:
+    del project
+    if table:
+        toml_text = WASM_TABLE + f"\n{table}\n"
+        if "library" in table:
+            toml_text += 'lib_name = "libhello"\n'
+        toml_text += 'wasm_flags = ["-msimd128"]\n'
+        where = f"'{table}'"
+    else:
+        toml_text = 'wasm_flags = ["-msimd128"]\n' + WASM_TABLE
+        where = "the top level"
+    with pytest.raises(SystemExit):
+        load_icpp_toml(monkeypatch, toml_text)
+    assert f"'wasm_flags' is not read in {where}" in capsys.readouterr().out

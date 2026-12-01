@@ -8,6 +8,8 @@ cpp_link_flags = ["-L dummy_to_test"]
 c_paths = []
 c_include_dirs = []
 c_compile_flags = []
+# Every wasm compile gets these, never a native one: src/my_canister.cpp checks
+wasm_flags = ["-msimd128"]
 # if non-empty, these defaults will overwrite internal settings
 # Implemented to support investigation of this issue:
 # https://forum.dfinity.org/t/heap-out-of-bounds-error-code-some-ic0502-on-c-code-run/25289/6?u=icpp
@@ -34,6 +36,10 @@ c_compile_flags_defaults = [
     "-D NDEBUG",
     "-D ICPP_VERBOSE=0",
 ]
+# A library, to check that wasm_flags reach its compile too
+[[build-library]]
+lib_name = "wasm_flags_check"
+c_paths = ["src/c/wasm_flags_check.c"]
 [build-native]
 cpp_paths = ["native/main.cpp"]
 cpp_include_dirs = []

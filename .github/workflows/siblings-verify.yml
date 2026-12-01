@@ -100,7 +100,7 @@ jobs:
           repository: icppWorld/icpp-candid
           path: icpp-candid
           ref: ${{ steps.icpp-candid.outputs.ref }}
-          sparse-checkout: README.md
+          sparse-checkout: /README.md
           sparse-checkout-cone-mode: false
 
       - name: checkout icpp-demos
@@ -110,7 +110,7 @@ jobs:
           repository: icppWorld/icpp-demos
           path: icpp-demos
           ref: ${{ steps.icpp-demos.outputs.ref }}
-          sparse-checkout: README.md
+          sparse-checkout: /README.md
           sparse-checkout-cone-mode: false
 
       - name: checkout icpp-docs
@@ -120,11 +120,12 @@ jobs:
           repository: icppWorld/icpp-docs
           path: icpp-docs
           ref: ${{ steps.icpp-docs.outputs.ref }}
-          sparse-checkout: README.md
+          sparse-checkout: /README.md
           sparse-checkout-cone-mode: false
 
       # The commits, and the refs they came from on the run's summary page
-      - id: commits
+      - name: pin the sibling commits
+        id: commits
         env:
           REF_ICPP_CANDID: ${{ steps.icpp-candid.outputs.ref }}
           REF_ICPP_DEMOS: ${{ steps.icpp-demos.outputs.ref }}

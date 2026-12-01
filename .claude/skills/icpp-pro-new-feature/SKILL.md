@@ -47,9 +47,9 @@ make all-static
 ```
 
 Do not run `make all-tests` or `make upgrade-test` locally: CI runs both on
-every push to the PR that changes code (`cicd-ubuntu`'s `upgrade` job is the
+every icpp-pro push to the PR that changes code (`cicd-ubuntu`'s `upgrade` job is the
 upgrade test), and they must be green before merge. To debug a red upgrade
-leg, run that one leg: `make upgrade-test-<test>`.
+leg, run its Makefile target alone (the guide names them).
 
 The sibling repos are verified in CI by `siblings-verify`: icpp-docs on every
 push, icpp-demos on `main`, or on a branch when icpp-demos or icpp-candid has

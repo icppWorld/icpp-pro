@@ -9,12 +9,13 @@ name: siblings-verify
 # Each sibling is tested at its branch or tag of the same name when one exists,
 # else main, like icpp-candid: a change that spans repos is tested as a whole.
 #
-# When the legs run. The docs leg takes seconds and runs on every push. The
-# demos leg takes about half an hour, so a branch push runs it only for a
-# change that spans repos (icpp-demos or icpp-candid has a branch of the same
-# name); every push to main (a merge, a version bump) and every dispatch runs
-# it. The
-# upgrade gate runs on every push, in cicd-ubuntu.yml.
+# When the legs run (on a push, only one that changes the paths below). The
+# docs leg takes seconds and runs on every such push. The demos leg takes
+# about half an hour, so a branch push runs it only for a change that spans
+# repos (icpp-demos or icpp-candid has a branch of the same
+# name); every such push to main (a merge, a version bump) and every dispatch
+# runs it. The upgrade gate runs in cicd-ubuntu.yml, on every icpp-pro push
+# that changes code.
 #
 # A leg reuses the sibling's own workflow where it has one (workflow_call), so
 # the knowledge of how to build and test a sibling stays in that sibling.

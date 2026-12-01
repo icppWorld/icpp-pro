@@ -17,8 +17,8 @@ the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
 move to CI, the item stayed in a todo file, and at the next release
 (2026-11-28) this guide's local run crashed the laptop twice.
 
-Every release gate runs in CI. The laptop runs no tests, only light steps
-such as `make check-sibling-pins` and the follow-up deploys.
+Every release gate runs in CI. During a release the laptop runs no tests,
+only light steps such as `make check-sibling-pins` and the follow-up deploys.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
 URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
@@ -136,9 +136,10 @@ A canister built & deployed with the **previous** icpp-pro release from PyPI
 must upgrade in place to the release candidate, with all state surviving — no
 data-structure migration, no source changes (see README-feature-guide.md).
 
-CI runs it on every push: the three `upgrade` legs of `cicd-ubuntu`. For the
-release, they must pass in the `cicd-ubuntu` run of the commit to tag, which
-the version-bump push starts.
+CI runs it on every icpp-pro push that changes code: the `upgrade` legs of
+`cicd-ubuntu`. For the release, they must pass in a `cicd-ubuntu` run of the
+commit to tag that started after the icpp-candid commit to tag reached `main`
+(see the tag prerequisite); the version-bump push starts one.
 
 ## Verify the sibling repos
 

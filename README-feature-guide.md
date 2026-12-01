@@ -40,7 +40,7 @@ no data-structure migration block, no source changes. Concretely:
 Breaking is the rare exception: it requires explicit maintainer sign-off in
 the plan, a documented migration path, and a `migrating-to-X.Y.Z.md` page in
 icpp-docs. The gate that enforces the rule is the upgrade test, which CI runs
-on every push (Ceremony 3).
+on every icpp-pro push that changes code (Ceremony 3).
 
 ## Branching & PRs
 
@@ -135,11 +135,12 @@ on every push to a PR that changes code (`src/`, `test/`, the Makefile, ...):
 `all-tests` on Python 3.14 for each OS (on Intel macOS with only greet
 deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 
-**Upgrade test** — CI runs it on every push that changes code: the `upgrade`
-job of `cicd-ubuntu`, one leg per canister below, in parallel. A break shows
-up in the PR that causes it, and the release needs no local run. To debug a
-red leg, run that one leg locally: `make upgrade-test-<test>`, the name of the
-leg.
+**Upgrade test** — CI runs it on every icpp-pro push that changes code: the
+`upgrade` job of `cicd-ubuntu`, one leg per canister below, in parallel. A
+break shows up in the PR that causes it, and the release needs no local run.
+An icpp-candid change is tested once icpp-pro's CI runs on its branch of the
+same name (README.md, Contributing). To debug a red leg, run its Makefile
+target locally (named below), one at a time.
 
 It upgrades two canisters, `canister_upgrade` twice:
 
@@ -196,7 +197,7 @@ their own workflows accept the refs (`workflow_call`).
   `.github/actions/` or the workflow. The docs leg takes seconds and runs on
   every such push. The demos leg takes about half an hour, so on a branch it
   runs only when icpp-demos or icpp-candid has a branch of the same name, a
-  change that spans repos; every push to `main` (a merge, a version bump) and every dispatch runs
+  change that spans repos; every such push to `main` (a merge, a version bump) and every dispatch runs
   it. A newer push cancels the older push run on the same branch, `main`
   included; a dispatch has its own group, so a push never cancels it.
   icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's

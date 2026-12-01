@@ -218,8 +218,9 @@ jobs:
 
   # The backward-compatibility gate (README-feature-guide.md): a canister built
   # and deployed with an earlier release upgrades in place to a build of this
-  # commit, with its state intact. It runs on every push, so a break shows up
-  # in the PR that causes it, not at release. One upgrade per job, in parallel.
+  # commit, with its state intact. It runs on every push this workflow runs on,
+  # so a break shows up in the PR that causes it, not at release. One leg per
+  # canister, in parallel; a leg runs its Makefile targets one after the other.
   # A released icpp-pro installs its own wasi-sdk and Rust toolchain on first
   # use, in folders of its own, so each build uses the toolchain it pins.
   upgrade:
@@ -227,10 +228,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The Makefile's upgrade-test-<test> targets
-        test: [canister-upgrade, canister-upgrade-from-rc2, demos-files]
+        include:
+          # From the latest release, and from 7.0.0rc2 (its old stable-fs
+          # chunks); they share one project-local network
+          - leg: canister_upgrade
+            targets: upgrade-test-canister-upgrade upgrade-test-canister-upgrade-from-rc2
+          - leg: demos-files
+            targets: upgrade-test-demos-files
 
     runs-on: ubuntu-24.04
+    # Each leg takes minutes; a hung replica must not hold a run for hours
+    timeout-minutes: 60
 
     env:
       # See all-ubuntu
@@ -276,14 +284,14 @@ jobs:
 
       # The canister of upgrade-test-demos-files: icpp-demos' files canister
       - name: icpp-demos ref
-        if: matrix.test == 'demos-files'
+        if: matrix.leg == 'demos-files'
         id: demos-ref
         uses: ./icpp-pro/.github/actions/same-named-ref
         with:
           repository: icppWorld/icpp-demos
 
       - name: checkout icpp-demos
-        if: matrix.test == 'demos-files'
+        if: matrix.leg == 'demos-files'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -293,7 +301,7 @@ jobs:
 
       - name: install
         env:
-          WITH_DEMOS: ${{ matrix.test == 'demos-files' }}
+          WITH_DEMOS: ${{ matrix.leg == 'demos-files' }}
         run: |
           set -e
           sudo apt-get update
@@ -312,6 +320,7 @@ jobs:
 
       - name: upgrade-test
         env:
-          TEST: ${{ matrix.test }}
+          TARGETS: ${{ matrix.targets }}
         run: |
-          make "upgrade-test-$TEST"
+          # shellcheck disable=SC2086 # one word per target
+          make $TARGETS

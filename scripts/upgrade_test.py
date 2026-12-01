@@ -28,7 +28,7 @@ requirements.txt, for build-time hooks like a post_wasm optimizer). The
 deploy identity comes from ${ICPP_PRO_TEST_IDENTITY}; the Makefile exports
 it.
 
-Usage (CI runs each upgrade-test-<test> target as a leg of cicd-ubuntu's
+Usage (CI runs the upgrade-test-* targets in the legs of cicd-ubuntu's
 `upgrade` job; locally, run one target to debug its leg):
     make upgrade-test-canister-upgrade
     python -m scripts.upgrade_test [--canister-dir DIR] [--released-version X.Y.Z]

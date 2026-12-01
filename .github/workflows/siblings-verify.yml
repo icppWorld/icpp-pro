@@ -90,9 +90,9 @@ jobs:
 
       # Each ref resolved once, to the commit it points to now: the legs check
       # out these commits, so they test the same ones even when a branch moves
-      # during the run. actions/checkout resolves each ref here, as the legs' own did;
-      # sparse, as only its commit is needed. Re-running only the failed legs
-      # keeps these commits: after a sibling fix, re-run all jobs.
+      # during the run. actions/checkout resolves each ref; sparse, as only its
+      # commit is needed. Re-running only the failed legs keeps these commits:
+      # after a sibling fix, re-run all jobs.
       - name: checkout icpp-candid
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

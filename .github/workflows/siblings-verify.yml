@@ -90,7 +90,9 @@ jobs:
 
       # Each ref resolved once, to the commit it points to now: the legs check
       # out these commits, so they test the same ones even when a branch moves
-      # during the run. A checkout resolves a ref exactly as the legs' own did.
+      # during the run. A checkout resolves a ref exactly as the legs' own did;
+      # sparse, as only its commit is needed. Re-running only the failed legs
+      # keeps these commits: after a sibling fix, re-run all jobs.
       - name: checkout icpp-candid
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,6 +100,8 @@ jobs:
           repository: icppWorld/icpp-candid
           path: icpp-candid
           ref: ${{ steps.icpp-candid.outputs.ref }}
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
 
       - name: checkout icpp-demos
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,6 +110,8 @@ jobs:
           repository: icppWorld/icpp-demos
           path: icpp-demos
           ref: ${{ steps.icpp-demos.outputs.ref }}
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
 
       - name: checkout icpp-docs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,6 +120,8 @@ jobs:
           repository: icppWorld/icpp-docs
           path: icpp-docs
           ref: ${{ steps.icpp-docs.outputs.ref }}
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
 
       # The commits, and the refs they came from on the run's summary page
       - id: commits
@@ -123,16 +131,19 @@ jobs:
           REF_ICPP_DOCS: ${{ steps.icpp-docs.outputs.ref }}
         run: |
           set -euo pipefail
+          commit() {
+            local sha
+            sha=$(git -C "$1" rev-parse HEAD)
+            echo "$1=$sha" >> "$GITHUB_OUTPUT"
+            echo "| $1 | $2 | $sha |" >> "$GITHUB_STEP_SUMMARY"
+          }
           {
             echo "| Sibling | Ref | Commit |"
             echo "|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
-          for sibling in icpp-candid icpp-demos icpp-docs; do
-            ref_var="REF_$(echo "$sibling" | tr 'a-z-' 'A-Z_')"
-            sha=$(git -C "$sibling" rev-parse HEAD)
-            echo "$sibling=$sha" >> "$GITHUB_OUTPUT"
-            echo "| $sibling | ${!ref_var} | $sha |" >> "$GITHUB_STEP_SUMMARY"
-          done
+          commit icpp-candid "$REF_ICPP_CANDID"
+          commit icpp-demos "$REF_ICPP_DEMOS"
+          commit icpp-docs "$REF_ICPP_DOCS"
 
   # The docs pull real source files from icpp-pro and icpp-demos by relative
   # path. icpp-docs' strict build fails when an included `// docs start:`

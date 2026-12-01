@@ -199,8 +199,10 @@ their own workflows accept the refs (`workflow_call`).
   Contributing). By hand, e.g. on `main` after a sibling merges, and watched:
   `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
 - **Which sibling commits:** each sibling's branch of the same name when one
-  exists, else `main` (see Branching & PRs). Push the sibling's branch before
-  icpp-pro's, or re-run: the refs are resolved when the run starts. A dispatch
+  exists, else `main` (see Branching & PRs). The run resolves them to commits
+  when it starts, and every leg tests those commits. So push the sibling's
+  branch before icpp-pro's; after a sibling fix, start a new run, or re-run all
+  jobs: re-running only the failed jobs tests the old commits again. A dispatch
   can override each ref (`-f icpp-demos-ref=<ref>`, `-f icpp-docs-ref=<ref>`,
   `-f icpp-candid-ref=<ref>`).
 - **A change in a sibling only:** icpp-pro has no branch of that name, so run

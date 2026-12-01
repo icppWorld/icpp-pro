@@ -31,7 +31,9 @@ For a change in a sibling only, icpp-pro has no branch of that name: run it on
 `main` with an override for each sibling that has the branch (guide
 Ceremony 4), e.g. `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`.
 The run resolves the sibling refs to commits when it starts, and every leg
-tests those commits: push the sibling branches first.
+tests those commits: push the sibling branches first, and after a sibling fix
+start a new run or re-run all jobs (re-running only the failed jobs tests the
+old commits again).
 
 Each sibling is tested at its branch of the same name, else `main`; a dispatch
 can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or

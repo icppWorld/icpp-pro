@@ -197,8 +197,8 @@ their own workflows accept the refs (`workflow_call`).
   `.github/actions/` or the workflow. The docs leg takes seconds and runs on
   every such push. The demos leg takes about half an hour, so on a branch it
   runs only when icpp-demos or icpp-candid has a branch of the same name, a
-  change that spans repos; every such push to `main` (a merge, a version bump) and every dispatch runs
-  it. A newer push cancels the older push run on the same branch, `main`
+  change that spans repos; every such push to `main` (a merge, a version
+  bump) and every dispatch runs it. A newer push cancels the older push run on the same branch, `main`
   included; a dispatch has its own group, so a push never cancels it.
   icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
   CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
@@ -255,11 +255,11 @@ environment fails loudly instead of quietly verifying the released icpp-pro.
 
 Pick the env, per README-contributors-guide.md:
 
-| Use                                   | conda env                       | Prepare with                                 |
-|---------------------------------------|---------------------------------|----------------------------------------------|
-| Ceremony 3 (icpp-pro's own tests)     | `icpp-pro`                      | `make install-python`                        |
-| `siblings-verify-docs` / `-demos`     | `icpp-pro-w-demos`              | `make install-python-w-demos`                |
-| llama legs, `make upgrade-test-llama` | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister`   |
+| Use                                                           | conda env                       | Prepare with                               |
+|---------------------------------------------------------------|---------------------------------|--------------------------------------------|
+| Ceremony 3 (icpp-pro's own tests), `upgrade-test-canister-*`  | `icpp-pro`                      | `make install-python`                      |
+| `siblings-verify-docs` / `-demos`, `upgrade-test-demos-files` | `icpp-pro-w-demos`              | `make install-python-w-demos`              |
+| llama legs, `make upgrade-test-llama`                         | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister` |
 
 If you ever hand-install a sibling's requirements, re-run
 `make verify-dev-install` before trusting the result.

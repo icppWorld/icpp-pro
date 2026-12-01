@@ -50,12 +50,13 @@ The source code is open source and available at:
     one, record the choice and stop;
   - `make all-static` and the tests of the affected canisters pass.
 - CI runs the full test suite and the upgrade test (`cicd-ubuntu`'s `upgrade`
-  job) on every icpp-pro push that changes code. `siblings-verify` checks
-  icpp-docs on every such push, and icpp-demos on `main`, by dispatch, and on a
+  job) on every icpp-pro push that changes code. `siblings-verify` runs on
+  every icpp-pro push that changes its source, scripts or build files: it
+  checks icpp-docs on each, and icpp-demos on `main`, by dispatch, and on a
   branch when icpp-demos or icpp-candid has a branch of the same name
-  (README-feature-guide.md, Ceremony 4). icpp-candid
-  has no CI of its own: for an icpp-candid change, push its branch first, then
-  icpp-pro's branch of the same name. A workflow that this push did not start
+  (README-feature-guide.md, Ceremony 4). icpp-candid has no CI of its own:
+  for an icpp-candid change, push its branch first, then icpp-pro's branch of
+  the same name. A workflow that this push did not start
   (its paths did not change), or that started before the icpp-candid branch
   existed, you start on icpp-pro's branch by hand, without ref overrides, and
   watch it; it cancels the earlier run of that workflow on that branch. The workflows are

@@ -59,9 +59,9 @@ jobs:
   refs:
     runs-on: ubuntu-latest
     outputs:
-      icpp-candid: ${{ steps.icpp-candid.outputs.ref }}
-      icpp-demos: ${{ steps.icpp-demos.outputs.ref }}
-      icpp-docs: ${{ steps.icpp-docs.outputs.ref }}
+      icpp-candid: ${{ steps.icpp-candid.outputs.sha }}
+      icpp-demos: ${{ steps.icpp-demos.outputs.sha }}
+      icpp-docs: ${{ steps.icpp-docs.outputs.sha }}
     steps:
       - name: checkout icpp-pro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

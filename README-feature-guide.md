@@ -74,7 +74,7 @@ what makes cross-repo work trackable and the PRs easy to relate.
   llama_cpp_canister and email-canister. The `siblings-verify` run of
   icpp-pro's merge still tests the siblings' old `main`: after the last sibling
   merges, run it again and watch it:
-  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id`.
+  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
 - Exception: the release ceremony pushes the version-bump commit directly to
   `main`, as prescribed by README-release-guide.md.
 
@@ -197,7 +197,7 @@ their own workflows accept the refs (`workflow_call`).
   icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
   CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
   Contributing). By hand, e.g. on `main` after a sibling merges, and watched:
-  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch -R icppWorld/icpp-pro $id`.
+  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
 - **Which sibling commits:** each sibling's branch of the same name when one
   exists, else `main` (see Branching & PRs). Push the sibling's branch before
   icpp-pro's, or re-run: the refs are resolved when the run starts. A dispatch

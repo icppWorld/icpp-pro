@@ -215,3 +215,101 @@ jobs:
         with:
           path: ${{ runner.temp }}/candid-library/wasm32-wasi
           key: ${{ steps.candid-key.outputs.key }}
+
+  # The backward-compatibility gate (README-feature-guide.md): a canister built
+  # and deployed with an earlier release upgrades in place to a build of this
+  # commit, with its state intact. It runs on every push, so a break shows up
+  # in the PR that causes it, not at release. One upgrade per job, in parallel.
+  # A released icpp-pro installs its own wasi-sdk and Rust toolchain on first
+  # use, in folders of its own, so each build uses the toolchain it pins.
+  upgrade:
+    name: upgrade
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Makefile's upgrade-test-<test> targets
+        test: [canister-upgrade, canister-upgrade-from-rc2, demos-files]
+
+    runs-on: ubuntu-24.04
+
+    env:
+      # See all-ubuntu
+      ICP_CLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Cargo's network retries, for the Rust toolchains: this one, and the
+      # one a released icpp-pro installs for itself
+      CARGO_NET_RETRY: "10"
+      CARGO_HTTP_TIMEOUT: "60"
+
+    # icpp-pro is checked out next to icpp-demos, as the Makefile expects
+    defaults:
+      run:
+        shell: bash -l {0} # activates the default conda environment ('test')
+        working-directory: icpp-pro
+
+    steps:
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          python-version: "3.11"
+          channels: conda-forge,defaults
+          channel-priority: strict
+
+      - name: checkout icpp-pro
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: icpp-pro
+
+      - name: icpp-candid ref
+        id: candid-ref
+        uses: ./icpp-pro/.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-candid
+          require-tag: "true"
+
+      - name: checkout icpp-candid
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-candid
+          path: icpp-pro/icpp-candid
+          ref: ${{ steps.candid-ref.outputs.ref }}
+
+      # The canister of upgrade-test-demos-files: icpp-demos' files canister
+      - name: icpp-demos ref
+        if: matrix.test == 'demos-files'
+        id: demos-ref
+        uses: ./icpp-pro/.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-demos
+
+      - name: checkout icpp-demos
+        if: matrix.test == 'demos-files'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-demos
+          path: icpp-demos
+          ref: ${{ steps.demos-ref.outputs.ref }}
+
+      - name: install
+        env:
+          WITH_DEMOS: ${{ matrix.test == 'demos-files' }}
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y build-essential
+          make install-icp
+          if [ "$WITH_DEMOS" = true ]; then
+            make install-python-w-demos
+          else
+            make install-python
+          fi
+          make install-clang-ubuntu
+          icpp install-wasi-sdk
+          icpp install-rust
+
+      - name: upgrade-test
+        env:
+          TEST: ${{ matrix.test }}
+        run: |
+          make "upgrade-test-$TEST"

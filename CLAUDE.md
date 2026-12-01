@@ -87,7 +87,8 @@ pytest --network=local
   - `icapi/` - IC API C++ wrappers
 - `src/icpp/canisters/greet/` - Template canister (used by `icpp init`)
 - `test/canisters/` - Integration test canisters (canister_1, canister_flags, canister_http, etc.).
-  `canister_upgrade` is upgraded in place by `make all-tests` and `make upgrade-test`,
+  `canister_upgrade` is upgraded in place by `make all-tests` and by the upgrade test
+  (CI's `upgrade` job, or `make upgrade-test`),
   guarding IC_API in `canister_pre_upgrade` / `canister_post_upgrade`
 - `scripts/` - CI orchestration (all_canister_native.py, all_canister_deploy_local_pytest.py)
 - `icpp-candid/` - Nested dependency repo (C++ Candid library, separate PyPI package)
@@ -168,8 +169,9 @@ linter pins across icpp-pro, icpp-candid, icpp-demos, and llama_cpp_canister.
 **README-feature-guide.md is the canonical process** for planning,
 implementing, testing, and releasing features — including the
 backward-compatibility rule (additive only; canisters built with the previous
-release must upgrade as-is, enforced by `make upgrade-test`) and the sibling
-verification, which runs in CI (`siblings-verify.yml`), never on the laptop.
+release must upgrade as-is, enforced by the `upgrade` job of `cicd-ubuntu.yml`
+on every push) and the sibling verification (`siblings-verify.yml`). Both run
+in CI, never on the laptop.
 Reviews are defined once, in README.md's Contributing section; releases in
 README-release-guide.md.
 The skills `icpp-pro-new-feature`, `icpp-pro-verify-siblings`, and

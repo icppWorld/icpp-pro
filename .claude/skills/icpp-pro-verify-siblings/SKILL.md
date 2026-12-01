@@ -9,12 +9,14 @@ user-invocable: true
 
 `README-feature-guide.md` Ceremony 4 is the source of truth; read it.
 
-The sibling check runs in CI (`.github/workflows/siblings-verify.yml`). It runs
-by itself on every icpp-pro branch push that changes its source, scripts or
-build files. icpp-candid has no CI of its own: for an icpp-candid change,
-start icpp-pro's CI and this check on icpp-pro's branch of the same name
-(README.md, Contributing). To run it by hand on an icpp-pro branch, e.g. for
-an icpp-candid change:
+The sibling check runs in CI (`.github/workflows/siblings-verify.yml`), by
+itself on an icpp-pro push that changes its source, scripts or build files.
+The docs leg runs on every such push. The demos leg runs on `main`, on a
+dispatch, and on a branch only when icpp-demos has a branch of the same name.
+icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
+CI and this check on icpp-pro's branch of the same name (README.md,
+Contributing). A dispatch always runs every leg: run it by hand on an icpp-pro
+branch for a full check before the merge, or for an icpp-candid change:
 
 ```bash
 id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id

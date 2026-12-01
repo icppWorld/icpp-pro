@@ -39,7 +39,8 @@ no data-structure migration block, no source changes. Concretely:
 
 Breaking is the rare exception: it requires explicit maintainer sign-off in
 the plan, a documented migration path, and a `migrating-to-X.Y.Z.md` page in
-icpp-docs. The gate that enforces the rule is `make upgrade-test` (Ceremony 3).
+icpp-docs. The gate that enforces the rule is the upgrade test, which CI runs
+on every push (Ceremony 3).
 
 ## Branching & PRs
 
@@ -134,14 +135,12 @@ on every push to a PR that changes code (`src/`, `test/`, the Makefile, ...):
 `all-tests` on Python 3.14 for each OS (on Intel macOS with only greet
 deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 
-**Upgrade test** — required when the change can affect deployed state or the
-wire format, and always at release:
+**Upgrade test** — CI runs it on every push that changes code: the `upgrade`
+job of `cicd-ubuntu`, one leg per canister below, in parallel. A break shows
+up in the PR that causes it, and the release needs no local run. `make
+upgrade-test` runs the same three locally, e.g. to debug a red leg.
 
-```bash
-make upgrade-test
-```
-
-This runs the same flow against two canisters, `canister_upgrade` twice:
+It upgrades two canisters, `canister_upgrade` twice:
 
 - `test/canisters/canister_upgrade` (`make upgrade-test-canister-upgrade`):
   its `canister_pre_upgrade` & `canister_post_upgrade` construct an IC_API and
@@ -191,12 +190,17 @@ check takes as long as its slowest leg (~30 min, the demos):
 The llama_cpp_canister native leg and the email-canister leg are added once
 their own workflows accept the refs (`workflow_call`).
 
-- **When it runs:** on every branch push that changes `src/`, `Makefile`,
-  `scripts/`, `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
-  `.github/actions/` or the workflow, so a PR gets it next to the main CI.
+- **When it runs:** on a push that changes `src/`, `Makefile`, `scripts/`,
+  `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
+  `.github/actions/` or the workflow. The docs leg takes seconds and runs on
+  every such push. The demos leg takes about half an hour, so on a branch it
+  runs only when icpp-demos has a branch of the same name, a change that spans
+  repos; every push to `main` (a merge, a version bump) and every dispatch runs
+  it. A newer run on the same branch, `main` included, cancels the older one.
   icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
   CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
-  Contributing). By hand, e.g. on `main` after a sibling merges, and watched:
+  Contributing). By hand, e.g. on a branch for a full check before the merge,
+  or on `main` after a sibling merges, and watched:
   `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
 - **Which sibling commits:** each sibling's branch of the same name when one
   exists, else `main` (see Branching & PRs). The run resolves them to commits

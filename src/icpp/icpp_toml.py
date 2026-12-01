@@ -110,6 +110,21 @@ def read_build_wasm_table(d_in: Dict[Any, Any]) -> Dict[Any, Any]:
         )
         sys.exit(1)
 
+    # Flags for every wasm compile, C and C++: the canister, each
+    # [[build-library]] and __ic_candid__. Never for a native one, so a
+    # wasm-only flag such as -msimd128 is set in one place
+    d["wasm_flags"] = d_in.get("wasm_flags", [])
+    if not isinstance(d["wasm_flags"], list) or not all(
+        isinstance(x, str) for x in d["wasm_flags"]
+    ):
+        typer.echo(
+            f"ERROR: 'wasm_flags' in '[build-wasm]' must be a list of strings, "
+            f"but it is: {d['wasm_flags']!r}\n"
+            f"       {icpp_toml_path.resolve()}"
+        )
+        sys.exit(1)
+    d["wasm_flags_s"] = " ".join(d["wasm_flags"]) + " "
+
     icpp_toml_path_dir = icpp_toml_path.parent.resolve()
     d["cpp_include_dirs"] = [icpp_toml_path_dir, icpp_toml_path_dir / "src"]
     d["c_include_dirs"] = [icpp_toml_path_dir, icpp_toml_path_dir / "src"]

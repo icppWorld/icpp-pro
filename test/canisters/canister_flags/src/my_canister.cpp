@@ -6,6 +6,12 @@
 
 #include <json/json.hpp>
 
+// wasm_flags in icpp.toml (-msimd128) reach the wasm compile. They never reach
+// the native one: native clang refuses -msimd128, so its build would fail
+#if defined(__wasm32__) && !defined(__wasm_simd128__)
+#error "wasm_flags of icpp.toml did not reach the wasm compile"
+#endif
+
 /* ---------------------------------------------------------
   Use the nlohmann/json library, to create a JSON based API
 

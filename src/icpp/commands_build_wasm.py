@@ -141,11 +141,14 @@ def build_wasm(
     if icpp_toml.build_wasm["overwrite_default_CFLAGS"]:
         c_compile_flags_defaults_s = icpp_toml.build_wasm["c_compile_flags_defaults_s"]
 
+    wasm_flags_s = icpp_toml.build_wasm["wasm_flags_s"]
+
     def cpp_compile_cmd_default() -> str:
         cmd = (
             f"{shlex.quote(str(config_default.WASM_CPP))} "
             f"{config_default.WASM_CPP_REQUIRED_FLAGS} "
             f"{cpp_compile_flags_defaults_s} "
+            f"{wasm_flags_s} "
         )
         return cmd
 
@@ -154,6 +157,7 @@ def build_wasm(
             f"{shlex.quote(str(config_default.WASM_C))} "
             f"{config_default.WASM_C_REQUIRED_FLAGS} "
             f"{c_compile_flags_defaults_s} "
+            f"{wasm_flags_s} "
         )
         return cmd
 

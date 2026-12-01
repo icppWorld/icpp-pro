@@ -72,10 +72,6 @@ def build_library_native(
     # ----------------------------------------------------------------------
     # build-library/lib_name
 
-    cpp_compile_flags_defaults_s = config_default.NATIVE_CPPFLAGS
-    # cpp_link_flags_defaults_s = config_default.NATIVE_LDFLAGS
-    c_compile_flags_defaults_s = config_default.NATIVE_CFLAGS
-
     def cpp_compile_file_mine(file: str, cpp_compile_cmd: str, path: Path) -> None:
         # ensure unique *.o names, even if file has same name in a subdirectory
         # pylint: disable=no-member
@@ -178,6 +174,10 @@ def build_library_native(
                     c_compile_flags_s += library["c_compile_flags_s"]
                 c_compile_flags_s += library_native["c_compile_flags_s"]
 
+            # The defaults of this library, never those of the one before it.
+            # No wasm_flags: they are for the wasm build only
+            cpp_compile_flags_defaults_s = config_default.NATIVE_CPPFLAGS
+            c_compile_flags_defaults_s = config_default.NATIVE_CFLAGS
             if library_native:
                 if library_native["overwrite_default_CPPFLAGS"]:
                     cpp_compile_flags_defaults_s = library_native[

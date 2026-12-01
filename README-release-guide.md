@@ -17,8 +17,8 @@ the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
 move to CI, the item stayed in a todo file, and at the next release
 (2026-11-28) this guide's local run crashed the laptop twice.
 
-Heavy runs belong in CI. On the laptop the only release gate is
-`make upgrade-test`.
+Every release gate runs in CI. During a release the laptop runs no tests,
+only light steps such as `make check-sibling-pins` and the follow-up deploys.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
 URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
@@ -60,13 +60,17 @@ Push the version.py directly to `main` branch in GitHub, with commit message `x.
 Right after the version bump, start everything that takes long, in parallel:
 the deep reviews, the fuzz run and the sibling verification (sections below).
 They must all pass on the exact commits that get tagged, so if a fix merges,
-run the fuzz run, the sibling verification and the upgrade test again on the
-new commits, and wait for their CI (`cicd-ubuntu`, `cicd-mac`,
-`cicd-wheel-test`) to pass. icpp-candid has no CI of its own: icpp-pro's CI
-tests it, and an icpp-candid-only fix does not start it, so start it on `main`:
+run the fuzz run and the sibling verification again on the new commits, and
+wait for their CI (`cicd-ubuntu` with its upgrade test, `cicd-mac`,
+`cicd-wheel-test`) to pass. Each of the three needs a passing run on `main`
+that started after the last fix (in either repo) reached `main`. A fix starts
+only the workflows whose paths it changes, and an icpp-candid-only fix starts
+none (icpp-candid has no CI of its own; icpp-pro's CI tests it). Start each
+workflow that has no such run, with `<workflows>` the list of them (e.g.
+`cicd-ubuntu cicd-mac cicd-wheel-test`):
 
 ```bash
-ids=$(for w in cicd-ubuntu cicd-mac cicd-wheel-test; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done
+ids=$(for w in <workflows>; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done
 ```
 
 ## Deep reviews of the release
@@ -136,20 +140,20 @@ A canister built & deployed with the **previous** icpp-pro release from PyPI
 must upgrade in place to the release candidate, with all state surviving — no
 data-structure migration, no source changes (see README-feature-guide.md).
 
-```bash
-# from: icpp-pro, in the dev conda env (the "dev" side of the upgrade)
-make upgrade-test
-#  -> "✅ upgrade test passed: released ➜ dev upgrade is clean"
-```
+CI runs it on every icpp-pro push that changes code: the `upgrade` legs of
+`cicd-ubuntu`. For the release, they must pass in a `cicd-ubuntu` run of the
+commit to tag that started after the icpp-candid commit to tag reached `main`
+(see the tag prerequisite); the version-bump push starts one.
 
 ## Verify the sibling repos
 
 Mandatory before tagging, and run in CI, never on the laptop (see
 README-feature-guide.md, Ceremony 4). The version-bump push to `main` starts
-it; watch the run of that commit:
+it with every leg, the demos leg included; watch the run of that commit (a
+later push to `main` cancels it, and moves the commits to tag):
 
 ```bash
-gh run watch --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --event push --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 Every leg must pass on the icpp-pro and icpp-candid commits you are about to
@@ -195,7 +199,7 @@ printed by the run's `versions` step in the release notes.
 you are about to tag, the `fuzz` workflow has passed with `seconds=3600`,
 `siblings-verify` has passed (see
 [Verify the sibling repos](#verify-the-sibling-repos) for which run counts),
-`make upgrade-test` has passed, icpp-pro's CI is green on a run that started
+icpp-pro's CI, its `upgrade` legs included, is green on a run that started
 after the icpp-candid commit to tag reached `main` (icpp-candid has no CI of its
 own), and `make check-sibling-pins` passes but for the sibling pins.** The fuzz run is
 started by hand and nothing starts it for you; see

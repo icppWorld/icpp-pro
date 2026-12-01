@@ -9,6 +9,14 @@ name: siblings-verify
 # Each sibling is tested at its branch or tag of the same name when one exists,
 # else main, like icpp-candid: a change that spans repos is tested as a whole.
 #
+# When the legs run (on a push, only one that changes the paths below). The
+# docs leg takes seconds and runs on every such push. The demos leg takes
+# about half an hour, so a branch push runs it only for a change that spans
+# repos (icpp-demos or icpp-candid has a branch of the same
+# name); every such push to main (a merge, a version bump) and every dispatch
+# runs it. The upgrade gate runs in cicd-ubuntu.yml, on every icpp-pro push
+# that changes code.
+#
 # A leg reuses the sibling's own workflow where it has one (workflow_call), so
 # the knowledge of how to build and test a sibling stays in that sibling.
 # Legs still to come, once their workflows accept the refs (handoffs sent):
@@ -44,13 +52,15 @@ on:
       - ".github/actions/**"
       - ".github/workflows/siblings-verify.yml"
 
-# Cancel a superseded run, except on main (see cicd-mac.yml)
-# A dispatch with ref overrides (e.g. a sibling-only change, run on main) gets
-# its own group, so it neither waits behind nor cancels the runs of main
-# itself, and a newer run with the same overrides replaces it.
+# A newer push cancels the older push run on the same branch, also on main:
+# the demos leg takes half an hour, and a release counts only the run of the
+# commit it tags, the newest on main. (cicd-*.yml keep every run on main.)
+# A dispatch gets its own group, by event and ref overrides: a push never
+# cancels a full check started by hand, and a newer dispatch with the same
+# overrides replaces the older one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.icpp-candid-ref }}-${{ inputs.icpp-demos-ref }}-${{ inputs.icpp-docs-ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' || inputs.icpp-candid-ref != '' || inputs.icpp-demos-ref != '' || inputs.icpp-docs-ref != '' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.icpp-candid-ref }}-${{ inputs.icpp-demos-ref }}-${{ inputs.icpp-docs-ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -62,6 +72,9 @@ jobs:
       icpp-candid: ${{ steps.commits.outputs.icpp-candid }}
       icpp-demos: ${{ steps.commits.outputs.icpp-demos }}
       icpp-docs: ${{ steps.commits.outputs.icpp-docs }}
+      # main, or the sibling's branch of the same name, or an override
+      icpp-candid-ref: ${{ steps.icpp-candid.outputs.ref }}
+      icpp-demos-ref: ${{ steps.icpp-demos.outputs.ref }}
     steps:
       - name: checkout icpp-pro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,8 +208,11 @@ jobs:
 
   # icpp-demos' own verify-dev workflow: every demo canister, native and
   # deployed, against these refs. github.sha is this run's icpp-pro commit.
+  # On a branch push only when icpp-demos or icpp-candid has a branch of the
+  # same name (see the top of this file).
   demos:
     needs: refs
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || needs.refs.outputs.icpp-demos-ref != 'main' || needs.refs.outputs.icpp-candid-ref != 'main'
     uses: icppWorld/icpp-demos/.github/workflows/verify-dev.yml@main
     with:
       icpp-pro-ref: ${{ github.sha }}

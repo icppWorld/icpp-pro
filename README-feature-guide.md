@@ -39,7 +39,8 @@ no data-structure migration block, no source changes. Concretely:
 
 Breaking is the rare exception: it requires explicit maintainer sign-off in
 the plan, a documented migration path, and a `migrating-to-X.Y.Z.md` page in
-icpp-docs. The gate that enforces the rule is `make upgrade-test` (Ceremony 3).
+icpp-docs. The gate that enforces the rule is the upgrade test, which CI runs
+on every icpp-pro push that changes code (Ceremony 3).
 
 ## Branching & PRs
 
@@ -134,14 +135,14 @@ on every push to a PR that changes code (`src/`, `test/`, the Makefile, ...):
 `all-tests` on Python 3.14 for each OS (on Intel macOS with only greet
 deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 
-**Upgrade test** — required when the change can affect deployed state or the
-wire format, and always at release:
+**Upgrade test** — CI runs it on every icpp-pro push that changes code: the
+`upgrade` job of `cicd-ubuntu`, one leg per canister below, in parallel. A
+break shows up in the PR that causes it, and the release needs no local run.
+An icpp-candid change is tested once icpp-pro's CI runs on its branch of the
+same name (README.md, Contributing). To debug a red leg locally, run its
+failing Makefile targets one at a time (named below; a leg can run two).
 
-```bash
-make upgrade-test
-```
-
-This runs the same flow against two canisters, `canister_upgrade` twice:
+It upgrades two canisters, `canister_upgrade` twice:
 
 - `test/canisters/canister_upgrade` (`make upgrade-test-canister-upgrade`):
   its `canister_pre_upgrade` & `canister_post_upgrade` construct an IC_API and
@@ -191,13 +192,20 @@ check takes as long as its slowest leg (~30 min, the demos):
 The llama_cpp_canister native leg and the email-canister leg are added once
 their own workflows accept the refs (`workflow_call`).
 
-- **When it runs:** on every branch push that changes `src/`, `Makefile`,
-  `scripts/`, `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
-  `.github/actions/` or the workflow, so a PR gets it next to the main CI.
-  icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
-  CI and `siblings-verify` on icpp-pro's branch of the same name (README.md,
-  Contributing). By hand, e.g. on `main` after a sibling merges, and watched:
-  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
+- **When it runs:** on a push that changes `src/`, `Makefile`, `scripts/`,
+  `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
+  `.github/actions/` or the workflow. The docs leg takes seconds and runs on
+  every such push. The demos leg takes about half an hour, so on a branch it
+  runs only when icpp-demos or icpp-candid has a branch of the same name, a
+  change that spans repos; every such push to `main` (a merge, a version
+  bump) and every dispatch runs it. A newer push cancels the older push run
+  on the same branch, `main` included; a dispatch has its own group, so a push
+  never cancels it. icpp-candid has no CI of its own: for an icpp-candid
+  change, start icpp-pro's CI and `siblings-verify` on icpp-pro's branch of
+  the same name (README.md, Contributing). By hand, and watched, with
+  `<ref>` the branch for a full check before the merge, or `main` after a
+  sibling merges:
+  `id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <ref> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
 - **Which sibling commits:** each sibling's branch of the same name when one
   exists, else `main` (see Branching & PRs). The run resolves them to commits
   when it starts, and every leg tests those commits. So push the sibling's
@@ -248,11 +256,11 @@ environment fails loudly instead of quietly verifying the released icpp-pro.
 
 Pick the env, per README-contributors-guide.md:
 
-| Use                                   | conda env                       | Prepare with                                 |
-|---------------------------------------|---------------------------------|----------------------------------------------|
-| Ceremony 3 (icpp-pro's own tests)     | `icpp-pro`                      | `make install-python`                        |
-| `siblings-verify-docs` / `-demos`     | `icpp-pro-w-demos`              | `make install-python-w-demos`                |
-| llama legs, `make upgrade-test-llama` | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister`   |
+| Use                                                           | conda env                       | Prepare with                               |
+|---------------------------------------------------------------|---------------------------------|--------------------------------------------|
+| Ceremony 3 (icpp-pro's own tests), `upgrade-test-canister-*`  | `icpp-pro`                      | `make install-python`                      |
+| `siblings-verify-docs` / `-demos`, `upgrade-test-demos-files` | `icpp-pro-w-demos`              | `make install-python-w-demos`              |
+| llama legs, `make upgrade-test-llama`                         | `icpp_pro_w_llama_cpp_canister` | `make install-python-w-llama_cpp_canister` |
 
 If you ever hand-install a sibling's requirements, re-run
 `make verify-dev-install` before trusting the result.

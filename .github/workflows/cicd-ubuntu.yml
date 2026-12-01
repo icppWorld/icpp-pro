@@ -215,3 +215,119 @@ jobs:
         with:
           path: ${{ runner.temp }}/candid-library/wasm32-wasi
           key: ${{ steps.candid-key.outputs.key }}
+
+  # The backward-compatibility gate (README-feature-guide.md): a canister built
+  # and deployed with an earlier release upgrades in place to a build of this
+  # commit, with its state intact. It runs in every run of this workflow (a
+  # branch push that changes the paths above, or a dispatch; not a tag, see
+  # below), so a break shows up in the PR that causes it, not at release. One
+  # leg per canister, in parallel; a leg runs its Makefile targets one after
+  # the other.
+  # A released icpp-pro installs its own wasi-sdk and Rust toolchain on first
+  # use, in folders of its own, so each build uses the toolchain it pins.
+  upgrade:
+    # Stable check names, whatever targets a leg runs
+    name: upgrade (${{ matrix.leg }})
+    # Not on a tag push: release.yml publishes that version at the same time,
+    # so "the latest release" would race it. The tag's commit was gated on main.
+    if: github.ref_type != 'tag'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # From the latest release, and from 7.0.0rc2 (its old stable-fs
+          # chunks); they share one project-local network
+          - leg: canister_upgrade
+            targets: upgrade-test-canister-upgrade upgrade-test-canister-upgrade-from-rc2
+          - leg: demos-files
+            targets: upgrade-test-demos-files
+
+    runs-on: ubuntu-24.04
+    # Each leg takes minutes; a hung replica must not hold a run for hours
+    timeout-minutes: 60
+
+    env:
+      # See all-ubuntu
+      ICP_CLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Cargo's network retries, for the Rust toolchains: this one, and the
+      # one a released icpp-pro installs for itself
+      CARGO_NET_RETRY: "10"
+      CARGO_HTTP_TIMEOUT: "60"
+
+    # icpp-pro is checked out next to icpp-demos, as the Makefile expects
+    defaults:
+      run:
+        shell: bash -l {0} # activates the default conda environment ('test')
+        working-directory: icpp-pro
+
+    steps:
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          python-version: "3.11"
+          channels: conda-forge,defaults
+          channel-priority: strict
+
+      - name: checkout icpp-pro
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: icpp-pro
+
+      - name: icpp-candid ref
+        id: candid-ref
+        uses: ./icpp-pro/.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-candid
+          require-tag: "true"
+
+      - name: checkout icpp-candid
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-candid
+          path: icpp-pro/icpp-candid
+          ref: ${{ steps.candid-ref.outputs.ref }}
+
+      # The canister of upgrade-test-demos-files: icpp-demos' files canister
+      - name: icpp-demos ref
+        if: matrix.leg == 'demos-files'
+        id: demos-ref
+        uses: ./icpp-pro/.github/actions/same-named-ref
+        with:
+          repository: icppWorld/icpp-demos
+
+      - name: checkout icpp-demos
+        if: matrix.leg == 'demos-files'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: icppWorld/icpp-demos
+          path: icpp-demos
+          ref: ${{ steps.demos-ref.outputs.ref }}
+
+      - name: install
+        env:
+          WITH_DEMOS: ${{ matrix.leg == 'demos-files' }}
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y build-essential
+          make install-icp
+          if [ "$WITH_DEMOS" = true ]; then
+            make install-python-w-demos
+          else
+            make install-python
+          fi
+          make install-clang-ubuntu
+          # The builds would install these on first use; installing them here
+          # keeps a toolchain failure apart from an upgrade failure
+          icpp install-wasi-sdk
+          icpp install-rust
+
+      - name: upgrade-test
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          # -k: every target runs and reports, the leg fails if any does
+          # shellcheck disable=SC2086 # one word per target
+          make -k $TARGETS

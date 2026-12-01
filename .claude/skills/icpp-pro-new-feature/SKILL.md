@@ -1,6 +1,6 @@
 ---
 name: icpp-pro-new-feature
-description: The per-feature ceremony loop for icpp-pro — plan with a compatibility assessment, implement all five layers (ic0 binding, mock, IC_API, test canister, docs), test including the released-to-dev upgrade gate, and track progress on the roadmap
+description: The per-feature ceremony loop for icpp-pro — plan with a compatibility assessment, implement all five layers (ic0 binding, mock, IC_API, test canister, docs), test (the released-to-dev upgrade gate runs in CI), and track progress on the roadmap
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -44,14 +44,19 @@ Create the same branch in a sibling repo only at the moment it needs a change.
 make all-static
 (cd test/canisters/<touched> && icpp build-native && icpp run-native)
 (cd test/canisters/<touched> && icpp build-wasm)
-make upgrade-test       # when deployed state / wire format could be affected
 ```
 
-Do not run `make all-tests` locally: CI runs it (on Python 3.14 for each OS) on
-every push to the PR that changes code, and must be green before merge.
+Do not run `make all-tests` or the upgrade tests locally: CI runs both on
+every icpp-pro push to the PR that changes code (`cicd-ubuntu`'s `upgrade`
+job is the upgrade test), and they must be green before merge. To debug a
+red upgrade leg, run its failing Makefile targets one at a time (the guide
+names them).
 
-The sibling repos are verified in CI by `siblings-verify` on the same push;
-see the `icpp-pro-verify-siblings` skill. Never run them as a whole locally.
+The sibling repos are verified in CI by `siblings-verify`, on a push that
+changes its paths (source, scripts, build files): icpp-docs on every such
+push, icpp-demos on `main`, or on a branch when icpp-demos or icpp-candid has
+a branch of the same name; see the `icpp-pro-verify-siblings` skill. Never
+run them as a whole locally.
 icpp-candid has no CI of its own: for a change there, start icpp-pro's CI and
 `siblings-verify` on icpp-pro's branch of the same name (README.md,
 Contributing); no red CI on an icpp-candid PR means nothing ran.

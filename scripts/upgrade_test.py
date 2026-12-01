@@ -13,10 +13,11 @@ and re-verify them after an upgrade via the `run_after_upgrade` marker):
 3. Rebuild the same source with the dev icpp (this environment); redeploy with
    `--mode upgrade`; run the `run_after_upgrade`-marked tests.
 
-`make upgrade-test` also runs this flow against test/canisters/canister_upgrade,
-whose canister_pre_upgrade & canister_post_upgrade hooks construct an IC_API
-and record that they ran. That canister needs a released version >= 6.1.0:
-older releases trap in pre_upgrade, which is the bug it guards against.
+`make upgrade-test-canister-upgrade` runs this flow against
+test/canisters/canister_upgrade, whose canister_pre_upgrade &
+canister_post_upgrade hooks construct an IC_API and record that they ran.
+That canister needs a released version >= 6.1.0: older releases trap in
+pre_upgrade, which is the bug it guards against.
 
 Prerequisites: the contributors-guide setup with the target project's extras
 (`make install-python-w-demos` for the default canister,
@@ -28,8 +29,9 @@ requirements.txt, for build-time hooks like a post_wasm optimizer). The
 deploy identity comes from ${ICPP_PRO_TEST_IDENTITY}; the Makefile exports
 it.
 
-Usage:
-    make upgrade-test
+Usage (CI runs the upgrade-test-* targets in the legs of cicd-ubuntu's
+`upgrade` job; locally, run one target to debug its leg):
+    make upgrade-test-canister-upgrade
     python -m scripts.upgrade_test [--canister-dir DIR] [--released-version X.Y.Z]
 """
 
@@ -158,8 +160,8 @@ def main() -> int:
             f"ERROR: ${IDENTITY_ENV_VAR} is not set.\n"
             f"       It names the identity the canister is deployed with and\n"
             f"       the tests run as. Run this through the Makefile, which\n"
-            f"       exports it:\n\n"
-            f"         make upgrade-test\n"
+            f"       exports it, one target at a time, e.g.:\n\n"
+            f"         make upgrade-test-canister-upgrade\n"
         )
         return 1
 

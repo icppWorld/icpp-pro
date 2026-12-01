@@ -49,23 +49,28 @@ The source code is open source and available at:
     decided, so it does not redo them; when a round only reverses an earlier
     one, record the choice and stop;
   - `make all-static` and the tests of the affected canisters pass.
-- CI runs the full test suite on every icpp-pro push that changes code, and
-  `siblings-verify` (icpp-docs and icpp-demos against the branch) on every
-  icpp-pro push that changes its source, scripts or build files. icpp-candid
-  has no CI of its own: for an icpp-candid change, push its branch first, then
-  icpp-pro's branch of the same name. A workflow that this push did not start
-  (its paths did not change), or that started before the icpp-candid branch
-  existed, you start on icpp-pro's branch by hand, without ref overrides, and
-  watch it; it cancels the earlier run of that workflow on that branch. The workflows are
-  `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and `siblings-verify`:
+- CI runs the full test suite and the upgrade test (`cicd-ubuntu`'s `upgrade`
+  job) on every icpp-pro push that changes code. `siblings-verify` runs on
+  every icpp-pro push that changes its source, scripts or build files: it
+  checks icpp-docs on each, and icpp-demos on `main`, by dispatch, and on a
+  branch when icpp-demos or icpp-candid has a branch of the same name
+  (README-feature-guide.md, Ceremony 4). icpp-candid has no CI of its own:
+  for an icpp-candid change, push its branch first, then icpp-pro's branch of
+  the same name. A workflow that this push did not start (its paths did not
+  change), or that started before the icpp-candid branch existed, you start
+  on icpp-pro's branch by hand, without ref overrides, and watch it. For
+  `cicd-*` it cancels the earlier run on that branch; a `siblings-verify`
+  dispatch runs beside the push run, and the dispatch is the one that counts.
+  The workflows are `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and
+  `siblings-verify`:
   `id=$(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
   Until they pass, the icpp-candid pull request has not been tested.
 - The required checks (`all-ubuntu`, `all-mac`) count only from runs a push
   starts; a run started by hand does not satisfy them. A push that changes no
   code path starts none, so give each such push to a pull request a one-line
   change to `.github/trigger.txt`.
-- Nothing heavier than the affected canisters runs on a laptop, except the
-  upgrade gate (`make upgrade-test`).
+- Nothing heavier than the affected canisters runs on a laptop, except one
+  upgrade leg's target, to debug that leg.
 - CodeRabbit on GitHub reviews each pull request when it opens. Each of its
   findings gets a fix, or a reply saying why not. Ask it for a re-review
   (`@coderabbitai review`) only after a code fix of a real finding. It does

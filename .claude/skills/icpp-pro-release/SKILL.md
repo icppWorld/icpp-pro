@@ -13,16 +13,16 @@ by section, in order. This skill only lists what is easy to get wrong.
 - **Before anything else,** read the maintainer's `todo/after-*.md` (or ask
   for the open items) and do or raise every item that changes the release
   process (the guide's first section).
-- **Nothing heavy on the laptop.** The only local release gate is
-  `make upgrade-test`. The sibling verification (`siblings-verify`) and the
-  3.5-hour fuzz run are CI workflows. Never
-  run `make siblings-verify-api`, `siblings-verify-full` or `all-tests`
-  locally.
+- **No test runs on the laptop.** Every release gate is a CI run: the
+  upgrade test (`cicd-ubuntu`'s `upgrade` legs), the sibling verification
+  (`siblings-verify`) and the 3.5-hour fuzz run. Never run an
+  `upgrade-test-*` target, `siblings-verify-api`, `siblings-verify-full` or
+  `all-tests` locally during a release; debug a red leg from its CI log.
 - **Start the long work right after the version bump, in parallel:** the
   review-only PRs and their deep reviews, and `fuzz.yml` with
-  `seconds=3600`. The version-bump push starts `siblings-verify` by itself;
-  its run counts only if it started after the icpp-candid commit to tag
-  reached `main`.
+  `seconds=3600`. The version-bump push starts `siblings-verify`, demos leg
+  included, and `cicd-ubuntu` with its upgrade test by itself; a run counts
+  only if it started after the icpp-candid commit to tag reached `main`.
   Watch them; send the maintainer a one-line status at each milestone and
   during long waits.
 - **Claude Security "Scan changes" at high effort starts without asking:** say
@@ -32,10 +32,13 @@ by section, in order. This skill only lists what is easy to get wrong.
   them to, on each review PR.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`
   once on each review PR, and go on when it is rate-limited.
-- **A fix that merges moves the commits to tag:** run the upgrade test, the
-  fuzz run and the sibling verification again on the new commits. icpp-candid
-  has no CI of its own: after an icpp-candid-only fix, start icpp-pro's CI on
-  `main` too (the guide has the command).
+- **A fix that merges moves the commits to tag:** CI, with its upgrade test,
+  the fuzz run and the sibling verification must pass again on the new
+  commits. Each of `cicd-ubuntu`, `cicd-mac` and `cicd-wheel-test` needs a
+  passing run on `main` that started after the last fix (in either repo)
+  reached `main`; a fix starts only the workflows whose paths it changes, and
+  an icpp-candid-only fix starts none. Start each one that has no such run
+  (the guide has the command).
 - **Tag icpp-candid first,** and only once every gate of the guide's tag
   prerequisite has passed on the commits to tag (fuzz, `siblings-verify`, the
   upgrade test, CI, `make check-sibling-pins` but for the sibling pins).

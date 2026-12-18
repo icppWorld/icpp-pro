@@ -190,7 +190,9 @@ extern "C" void icpp_call_callback(uintptr_t env) {
 // callback may have stored its response first - slot->delivered tells.
 // - The last response trapped - the code after the co_await: the coroutines
 //   are suspended at their co_awaits again. Destroy the root of the chain,
-//   which destroys the tasks it awaits, to free their frames.
+//   which destroys the tasks it awaits, to free their frames. In the Mock IC,
+//   the coroutine that trapped is not suspended: the trap left it as an
+//   exception, which destroyed its locals, and icpp_destroy leaves its frame.
 // - Another response trapped, before any code of the coroutine ran: record
 //   the error; a later response resumes the coroutine.
 extern "C" void icpp_call_cleanup(uintptr_t env) {

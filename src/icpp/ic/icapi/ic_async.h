@@ -299,7 +299,7 @@ void icpp_unhandled_exception();
 struct IC_PromiseBase {
   std::coroutine_handle<> root;         // the IC_Async of the chain
   std::coroutine_handle<> continuation; // the coroutine awaiting this task
-#if defined(__cpp_exceptions) && !defined(__wasm__)
+#if !defined(__wasm__) // native: the same layout with or without exceptions
   bool exited_by_exception = false; // a trap left the coroutine: see below
   void unhandled_exception() {
     exited_by_exception = true;
@@ -320,7 +320,7 @@ concept IC_Promise = std::derived_from<P, IC_PromiseBase>;
 // such a frame: it leaks the promise and the parameters. On the IC, a trap
 // never leaves a coroutine: the IC rolls the message back.
 template <IC_Promise P> void icpp_destroy(std::coroutine_handle<P> h) {
-#if defined(__cpp_exceptions) && !defined(__wasm__)
+#if !defined(__wasm__)
   if (h.promise().exited_by_exception) return;
 #endif
   h.destroy();

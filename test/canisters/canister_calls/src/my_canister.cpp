@@ -15,12 +15,13 @@ namespace {
 // Committed state, read by get_state
 uint64_t g_before{0};    // call_then_trap, before its co_await
 uint64_t g_after{0};     // call_then_trap, after its co_await (rolled back)
-uint64_t g_destroyed{0}; // call_then_trap frames freed (by the cleanup)
+uint64_t g_destroyed{0}; // FrameGuards destroyed: the frames' locals
 bool g_released{false};  // hold() returns once release() was called
 bool g_held_done{false}; // the held call of start_held_call returned
 uint64_t g_task_ran{0};  // bump_task ran
 
-// Counts the frames of call_then_trap that are freed.
+// Counts the frames whose locals are destroyed: by the cleanup, or in the Mock
+// IC by the trap's exception (see icpp_destroy).
 struct FrameGuard {
   ~FrameGuard() { ++g_destroyed; }
 };
@@ -243,8 +244,8 @@ IC_Async call_trap_async() {
 }
 void call_trap() { call_trap_async(); }
 
-// The code after the co_await traps: what it did is rolled back, and the
-// cleanup frees the frame. '(callee)' -> trap
+// The code after the co_await traps: what it did is rolled back, and its
+// locals are destroyed. '(callee)' -> trap
 IC_Async call_then_trap_async() {
   IC_API ic_api(CanisterUpdate{"call_then_trap"}, false);
   std::string callee_text;
@@ -493,7 +494,7 @@ IC_Async task_nested_async() {
 void task_nested() { task_nested_async(); }
 
 // A task that traps after its co_await: what it and the root did after the
-// co_await is rolled back, and the cleanup frees both frames.
+// co_await is rolled back, and the locals of both frames are destroyed.
 // '(callee)' -> trap
 IC_Async task_then_trap_async() {
   IC_API ic_api(CanisterUpdate{"task_then_trap"}, false);
@@ -535,7 +536,7 @@ IC_Async call_all_async() {
 }
 void call_all() { call_all_async(); }
 
-// The code after a co_await IC_CallAll traps: the cleanup frees the frame.
+// The code after a co_await IC_CallAll traps: its locals are destroyed.
 // '(vec principal, vec text)' -> trap
 IC_Async call_all_then_trap_async() {
   IC_API ic_api(CanisterUpdate{"call_all_then_trap"}, false);

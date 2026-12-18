@@ -256,14 +256,14 @@ def build_native(
         typer.echo("(✔)You can debug it with VS Code + CodeLLDB")
         typer.echo(
             "(✔)To step through it, add -O0 to the compile flags of [build-native]"
-            " and of each [[build-library-native]]"
+            " and of a [[build-library-native]] for each library"
         )
     except UnicodeEncodeError:
         typer.echo("(-)You can run it with: icpp run-native  (under a memory guard)")
         typer.echo("(-)You can debug it with VS Code + CodeLLDB")
         typer.echo(
             "(-)To step through it, add -O0 to the compile flags of [build-native]"
-            " and of each [[build-library-native]]"
+            " and of a [[build-library-native]] for each library"
         )
 
     # ----------------------------------------------------------------------

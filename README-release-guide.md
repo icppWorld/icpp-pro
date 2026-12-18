@@ -109,8 +109,10 @@ Then, on each review PR:
   Update it first, without switching any checkout, with
   `git fetch origin main:main`; if git refuses (a checkout has `main` checked
   out, or `main` has diverged), stop and ask the maintainer to update it. Give
-  the repo's main checkout as the repo root. Write the tag out (e.g. `v7.3.0`): `$PREV` does not outlive the
-  shell that set it. Scan again after a fix merges. If the runner cannot run, stop and tell the maintainer.
+  the repo's main checkout as the repo root. Write the previous tag out
+  (e.g. `v7.3.0`): the scan runs in another shell, where `$PREV` is empty.
+  Scan again after a fix merges. If the runner cannot run, stop and tell the
+  maintainer.
 - Handle CodeRabbit's findings on the PR as well.
 
 Fix their findings like any other review's: on a feature branch, through a PR

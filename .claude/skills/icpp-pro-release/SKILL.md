@@ -33,7 +33,8 @@ by section, in order. This skill only lists what is easy to get wrong.
   (e.g. `v7.3.0`, not `$PREV`), `main` as the release branch and the repo's
   main checkout as the repo root, and again after a fix merges. Update the
   local `main` first with `git pull --ff-only` in that checkout; if it is not
-  on a clean `main`, or the pull refuses, stop and ask the maintainer. If the
+  on a clean `main`, the pull refuses, or `main` then differs from
+  `origin/main`, stop and ask the maintainer. If the
   runner cannot run, stop and tell the maintainer. Never start the in-session `/claude-security` scan instead.
 - **`/code-review ultra`** is billed and only the maintainer can start it: ask
   them to, on each review PR.

@@ -108,8 +108,9 @@ Then, on each review PR:
   version bump goes straight to `main`), and the scan reads the local branch.
   Update it first with `git pull --ff-only` in the repo's main checkout, which
   is on `main` (Checkout `main` Branch), and give that checkout as the repo
-  root. If that checkout is not on a clean `main`, or the pull refuses, stop
-  and ask the maintainer. Write the previous tag out
+  root. If that checkout is not on a clean `main`, the pull refuses, or `main`
+  then differs from `origin/main` (`git rev-parse main origin/main`), stop and
+  ask the maintainer. Write the previous tag out
   (e.g. `v7.3.0`): the scan runs in another shell, where `$PREV` is empty.
   Scan again after a fix merges. If the runner cannot run, stop and tell the
   maintainer.

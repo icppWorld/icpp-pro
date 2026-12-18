@@ -12,11 +12,11 @@ Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), 
 
 Read the maintainer's `todo/TODOS.md` in the main checkout (git-ignored
 working notes, so a worktree has none; without it, ask the maintainer for the
-open items). Do, or raise with the
-maintainer, every item that changes how a release is made, before following
-the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
-move to CI, the item stayed in a todo file, and at the next release
-(2026-11-28) this guide's local run crashed the laptop twice.
+open items). Do, or raise with the maintainer, every item that changes how a
+release is made, before following the steps below: on 2026-11-18 the
+maintainer asked for the sibling checks to move to CI, the item stayed in a
+todo file, and at the next release (2026-11-28) this guide's local run crashed
+the laptop twice.
 
 Every release gate runs in CI. During a release the laptop runs no tests,
 only light steps such as `make check-sibling-pins` and the follow-up deploys.

@@ -120,7 +120,7 @@ After the release, close each review PR and delete its base branch. Do not use
 
 ```bash
 gh pr close <PR number>
-git push origin --delete release-base/<previous tag>   # written out: $PREV is gone by now
+git push origin --delete release-base/<previous tag>
 ```
 
 ## What CI already tests

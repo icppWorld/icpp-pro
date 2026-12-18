@@ -10,9 +10,10 @@ user-invocable: true
 `README-release-guide.md` (repo root) is the source of truth: follow it section
 by section, in order. This skill only lists what is easy to get wrong.
 
-- **Before anything else,** read the maintainer's `todo/TODOS.md` (or ask
-  for the open items) and do or raise every item that changes the release
-  process (the guide's first section).
+- **Before anything else,** read the maintainer's `todo/TODOS.md` in the main
+  checkout (git-ignored, so a worktree has none; else ask for the open items)
+  and do or raise every item that changes the release process (the guide's
+  first section).
 - **No test runs on the laptop.** Every release gate is a CI run: the
   upgrade test (`cicd-ubuntu`'s `upgrade` legs), the sibling verification
   (`siblings-verify`) and the 3.5-hour fuzz run. Never run an

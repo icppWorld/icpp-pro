@@ -963,17 +963,21 @@ def test__a_native_library_o0_comes_after_the_native_default_o2(
     from icpp.commands_build_library_native import build_library_native
 
     (project / "src" / "hello.cpp").write_text("", encoding="utf-8")
+    (project / "src" / "hello.c").write_text("", encoding="utf-8")
     toml_text = WASM_TABLE + (
         '\n[[build-library]]\nlib_name = "libhello"\ncpp_paths = ["src/hello.cpp"]\n'
+        'c_paths = ["src/hello.c"]\n'
         '\n[[build-library-native]]\nlib_name = "libhello"\n'
-        'cpp_compile_flags = ["-O0"]\n'
+        'cpp_compile_flags = ["-O0"]\nc_compile_flags = ["-O0"]\n'
     )
     load_icpp_toml(monkeypatch, toml_text)
     commands = stub_compiles(monkeypatch, "commands_build_library_native")
     inspect.unwrap(build_library_native)(lib_name="libhello")
-    assert len(commands) == 1
-    words = shlex.split(commands[0])
-    assert words.index("-O2") < words.index("-O0")
+    # The C++ file and the C file
+    assert len(commands) == 2
+    for command in commands:
+        words = shlex.split(command)
+        assert words.index("-O2") < words.index("-O0")
 
 
 # ---------------------------------------------------------------------------

@@ -106,10 +106,10 @@ Then, on each review PR:
   previous release tag, in each repo, through the maintainer's own scan runner,
   as the maintainer's instructions describe. The release branch is `main` (the
   version bump goes straight to `main`), and the scan reads the local branch.
-  Update it first, without switching any checkout, with
-  `git fetch origin main:main`; if git refuses (a checkout has `main` checked
-  out, or `main` has diverged), stop and ask the maintainer to update it. Give
-  the repo's main checkout as the repo root. Write the previous tag out
+  Update it first with `git pull --ff-only` in the repo's main checkout, which
+  is on `main` (Checkout `main` Branch), and give that checkout as the repo
+  root. If that checkout is not on a clean `main`, or the pull refuses, stop
+  and ask the maintainer. Write the previous tag out
   (e.g. `v7.3.0`): the scan runs in another shell, where `$PREV` is empty.
   Scan again after a fix merges. If the runner cannot run, stop and tell the
   maintainer.

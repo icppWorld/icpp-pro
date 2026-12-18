@@ -102,7 +102,8 @@ Then, on each review PR:
 - Ask the maintainer to run `/code-review ultra <PR number>`: it is billed, and
   only the maintainer can start it.
 - Run the Claude Security change scan at high effort on the changes since
-  `$PREV`, in each repo, through the maintainer's own scan runner, as the
+  `$PREV`, in each repo, with `main` as the release branch (the version bump
+  goes straight to `main`), through the maintainer's own scan runner, as the
   maintainer's instructions describe. If the runner cannot run, stop and tell
   the maintainer.
 - Handle CodeRabbit's findings on the PR as well.
@@ -154,7 +155,7 @@ it with every leg, the demos leg included; watch the run of that commit (a
 later push to `main` cancels it, and moves the commits to tag):
 
 ```bash
-gh run watch --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --event push --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --event push --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 Every leg must pass on the icpp-pro and icpp-candid commits you are about to
@@ -231,7 +232,7 @@ git push origin vx.y.z
 Watch the run to completion — **a red leg means nothing was published**:
 
 ```bash
-gh run watch --interval 60 -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --exit-status --interval 60 -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 The run of the tag takes a few seconds to show up in `gh run list`.

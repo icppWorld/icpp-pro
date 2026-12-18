@@ -98,6 +98,8 @@ def seeds() -> int:
     """Write the seeds of each target into build-fuzz/seeds/<target>/"""
     blobs = []
     for f in sorted(SUITE_PATH.glob("**/*.test.did")):
+        if f.name.startswith("._"):  # AppleDouble files macOS writes on exFAT
+            continue
         for a in parse(f.read_text(encoding="utf-8")).asserts:
             for side in (a.left, a.right):
                 if side is not None and side[0] == "blob":

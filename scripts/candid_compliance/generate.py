@@ -1067,7 +1067,10 @@ def generate(name: str, path: str, tf: TestFile) -> str:
 
 def main() -> int:
     """Regenerate every suite file"""
-    files = sorted(SUITE_PATH.glob("**/*.test.did"))
+    # Not the AppleDouble files `._<name>` macOS writes on exFAT
+    files = sorted(
+        f for f in SUITE_PATH.glob("**/*.test.did") if not f.name.startswith("._")
+    )
     if not files:
         print(f"ERROR: no .test.did files in {SUITE_PATH}")
         return 1

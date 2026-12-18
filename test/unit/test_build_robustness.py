@@ -38,7 +38,7 @@ import icpp
 # Imports the build commands in the order the icpp command does
 from icpp import __main__ as icpp_main
 from icpp import config_default
-from icpp.utils import delete_build_folder
+from icpp.utils import delete_build_folder, ignore_missing
 
 
 def load_icpp_toml(monkeypatch: pytest.MonkeyPatch, toml_text: str) -> ModuleType:
@@ -319,6 +319,19 @@ def test__a_build_folder_with_files_that_vanish_is_deleted(
     monkeypatch.setattr(os, "unlink", unlink_gone)
     delete_build_folder(build)
     assert not build.exists()
+
+
+def test__ignore_missing_takes_both_callback_forms() -> None:
+    """onexc (3.12+) passes the exception, onerror (3.11) an exc_info tuple:
+    rmtree on 3.13+ never calls it for a vanished file, so test it directly."""
+    gone = FileNotFoundError(2, "No such file or directory")
+    denied = PermissionError(13, "Permission denied")
+    ignore_missing(os.unlink, "._a.o", gone)
+    ignore_missing(os.unlink, "._a.o", (type(gone), gone, None))
+    with pytest.raises(PermissionError):
+        ignore_missing(os.unlink, "a.o", denied)
+    with pytest.raises(PermissionError):
+        ignore_missing(os.unlink, "a.o", (type(denied), denied, None))
 
 
 def test__a_build_folder_that_fails_otherwise_exits(

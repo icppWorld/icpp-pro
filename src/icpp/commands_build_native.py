@@ -249,14 +249,20 @@ def build_native(
     # ----------------------------------------------------------------------
     # All done
     typer.echo("--")
-    typer.echo("All done building the native debug executable:")
+    typer.echo("All done building the native executable (-O2 -g by default):")
     typer.echo(f"{build_path.resolve()}/{executable}")
     try:
         typer.echo("(✔)You can run it with: icpp run-native  (under a memory guard)")
         typer.echo("(✔)You can debug it with VS Code + CodeLLDB")
+        typer.echo(
+            "(✔)To step through it, add -O0 to the compile flags of [build-native]"
+        )
     except UnicodeEncodeError:
         typer.echo("(-)You can run it with: icpp run-native  (under a memory guard)")
         typer.echo("(-)You can debug it with VS Code + CodeLLDB")
+        typer.echo(
+            "(-)To step through it, add -O0 to the compile flags of [build-native]"
+        )
 
     # ----------------------------------------------------------------------
     typer.echo("-----")

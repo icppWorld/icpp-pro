@@ -211,6 +211,7 @@ def files(paths: list[Path]) -> list[Path]:
                 f
                 for f in sorted(p.rglob("*"))
                 if f.suffix in (".cpp", ".py")
+                and not f.name.startswith("._")  # AppleDouble files of exFAT
                 and not any(part.startswith("build") for part in f.relative_to(p).parts)
             ]
     return out

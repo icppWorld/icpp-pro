@@ -66,6 +66,19 @@ def refuse_symlinked_folder(path: Path) -> None:
         sys.exit(1)
 
 
+def ignore_missing(_func: Callable[..., Any], _path: str, exc: Any) -> None:
+    """shutil.rmtree onerror / onexc callback: a file that is already gone is
+    fine, any other error is raised.
+
+    On exFAT, macOS deletes the AppleDouble file `._<name>` itself when it
+    deletes `<name>`, so rmtree finds it gone. exc is the exception (onexc) or
+    the sys.exc_info() tuple (onerror).
+    """
+    error = exc if isinstance(exc, BaseException) else exc[1]
+    if not isinstance(error, FileNotFoundError):
+        raise error
+
+
 def delete_build_folder(path: Path) -> None:
     """Deletes a build folder, so the build starts clean.
 
@@ -77,7 +90,13 @@ def delete_build_folder(path: Path) -> None:
     if not path.exists():
         return
     try:
-        shutil.rmtree(path)
+        # See rmtree_force for the branch and the pylint comments
+        if sys.version_info >= (3, 12):
+            # pylint: disable-next=unexpected-keyword-arg
+            shutil.rmtree(path, onexc=ignore_missing)
+        else:
+            # pylint: disable-next=deprecated-argument
+            shutil.rmtree(path, onerror=ignore_missing)
     except OSError as e:
         typer.echo(f"ERROR: During delete of {path}:\n {e.strerror}")
         sys.exit(1)

@@ -10,9 +10,10 @@ user-invocable: true
 `README-release-guide.md` (repo root) is the source of truth: follow it section
 by section, in order. This skill only lists what is easy to get wrong.
 
-- **Before anything else,** read the maintainer's `todo/after-*.md` (or ask
-  for the open items) and do or raise every item that changes the release
-  process (the guide's first section).
+- **Before anything else,** read the maintainer's `todo/TODOS.md` in the main
+  checkout (git-ignored, so a worktree has none; else ask for the open items)
+  and do or raise every item that changes the release process (the guide's
+  first section).
 - **No test runs on the laptop.** Every release gate is a CI run: the
   upgrade test (`cicd-ubuntu`'s `upgrade` legs), the sibling verification
   (`siblings-verify`) and the 3.5-hour fuzz run. Never run an
@@ -25,9 +26,16 @@ by section, in order. This skill only lists what is easy to get wrong.
   only if it started after the icpp-candid commit to tag reached `main`.
   Watch them; send the maintainer a one-line status at each milestone and
   during long waits.
-- **Claude Security "Scan changes" at high effort starts without asking:** say
-  in its request that the maintainer accepted its time and token cost for every
-  release, so it skips its confirmation question.
+- **The Claude Security change scan runs in the maintainer's Docker runner,**
+  as the maintainer's own instructions ("Release PRs: a deep review on top")
+  describe; only the maintainer's machine has it, and it always scans at high
+  effort. Run it in each repo, with the previous release tag written out
+  (e.g. `v7.3.0`, not `$PREV`), `main` as the release branch and the repo's
+  main checkout as the repo root, and again after a fix merges. First check
+  that checkout is on a clean `main`, then `git pull --ff-only` there, then
+  check that `main` equals `origin/main`; if any step fails, stop and ask the
+  maintainer. If the runner cannot run, stop and tell the maintainer. Never
+  start the in-session `/claude-security` scan instead.
 - **`/code-review ultra`** is billed and only the maintainer can start it: ask
   them to, on each review PR.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`

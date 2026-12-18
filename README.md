@@ -63,7 +63,7 @@ The source code is open source and available at:
   dispatch runs beside the push run, and the dispatch is the one that counts.
   The workflows are `cicd-ubuntu`, `cicd-mac`, `cicd-wheel-test` and
   `siblings-verify`:
-  `id=$(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id`.
+  `(set -o pipefail; id=$(gh workflow run <workflow>.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo 'no run ID from gh workflow run' >&2; exit 1; }; sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id)`.
   Until they pass, the icpp-candid pull request has not been tested.
 - The required checks (`all-ubuntu`, `all-mac`) count only from runs a push
   starts; a run started by hand does not satisfy them. A push that changes no

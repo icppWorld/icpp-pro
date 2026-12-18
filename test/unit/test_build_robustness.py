@@ -336,24 +336,6 @@ def test__a_build_folder_that_fails_otherwise_exits(
         delete_build_folder(build)
 
 
-def test__a_build_folder_whose_other_files_vanish_exits(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Something else deletes it too: only `._<name>` may vanish."""
-    build = tmp_path / "build"
-    build.mkdir()
-    (build / "a.o").write_text("", encoding="utf-8")
-    unlink = os.unlink
-
-    def unlink_gone(name: Any, *args: Any, **kwargs: Any) -> None:
-        unlink(name, *args, **kwargs)
-        raise FileNotFoundError(2, "No such file or directory", name)
-
-    monkeypatch.setattr(os, "unlink", unlink_gone)
-    with pytest.raises(SystemExit):
-        delete_build_folder(build)
-
-
 def test__a_build_folder_is_deleted(tmp_path: Path) -> None:
     build = tmp_path / "build"
     (build / "sub").mkdir(parents=True)

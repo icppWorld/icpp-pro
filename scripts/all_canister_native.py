@@ -14,7 +14,12 @@ ROOT_PATH = Path(__file__).parent.parent
 def main() -> int:
     """build-native and run mockic.exe"""
     canister_paths_1 = list((ROOT_PATH / "test/canisters").glob("canister_*"))
-    canister_paths_2 = list((ROOT_PATH / "src/icpp/canisters").glob("*"))
+    # Not the AppleDouble files `._<name>` macOS writes on exFAT, here and below
+    canister_paths_2 = [
+        p
+        for p in (ROOT_PATH / "src/icpp/canisters").glob("*")
+        if not p.name.startswith("._")
+    ]
     canister_paths = canister_paths_2 + canister_paths_1
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -39,7 +44,11 @@ def main() -> int:
     for canister_path in canister_paths:
         typer.echo(f"====\nTesting canister: {canister_path.name}")
 
-        configs = [file.name for file in canister_path.glob("*.toml")]
+        configs = [
+            file.name
+            for file in canister_path.glob("*.toml")
+            if not file.name.startswith("._")
+        ]
         for config in configs:
             try:
                 typer.echo(f"--\nicpp build-native with config {config}")

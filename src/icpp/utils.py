@@ -66,19 +66,17 @@ def refuse_symlinked_folder(path: Path) -> None:
         sys.exit(1)
 
 
-def ignore_missing(_func: Callable[..., Any], path: str, exc: Any) -> None:
-    """shutil.rmtree onerror / onexc callback: an AppleDouble file `._<name>`
-    that is already gone is fine, any other error is raised.
+def ignore_missing(_func: Callable[..., Any], _path: str, exc: Any) -> None:
+    """shutil.rmtree onerror / onexc callback: a file that is already gone is
+    fine, any other error is raised. Python 3.13+ rmtree does this itself; this
+    gives Python 3.11 and 3.12 the same behavior.
 
-    On exFAT, macOS deletes `._<name>` itself when it deletes `<name>`, so
-    rmtree finds it gone. Any other file that vanishes still stops the delete:
-    something else is deleting the folder too. exc is the exception (onexc) or
+    On exFAT, macOS deletes the AppleDouble file `._<name>` itself when it
+    deletes `<name>`, so rmtree finds it gone. exc is the exception (onexc) or
     the sys.exc_info() tuple (onerror).
     """
     error = exc if isinstance(exc, BaseException) else exc[1]
-    if not (
-        isinstance(error, FileNotFoundError) and os.path.basename(path).startswith("._")
-    ):
+    if not isinstance(error, FileNotFoundError):
         raise error
 
 

@@ -249,8 +249,9 @@ NATIVE_CPP_REQUIRED_FLAGS = NATIVE_C_REQUIRED_FLAGS + " -std=c++20 "
 # -O2: an unoptimized native build runs many times slower, eg. a test suite of
 # hours instead of minutes. -g keeps it debuggable and NDEBUG stays undefined,
 # so assert() still works. A project's own compile flags come after these, so
-# -O0 in c_compile_flags and cpp_compile_flags of [build-native] restores the
-# unoptimized build of icpp-pro 7.3.0 and before
+# -O0 in c_compile_flags and cpp_compile_flags of [build-native], and of each
+# [[build-library-native]], restores the unoptimized build of icpp-pro 7.3.0
+# and before
 NATIVE_CFLAGS = " -O2 -g -D ICPP_VERBOSE=0 "
 NATIVE_CPPFLAGS = NATIVE_CFLAGS
 NATIVE_LDFLAGS = " "

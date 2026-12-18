@@ -10,8 +10,8 @@ Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), 
 
 ## Before you start: open items that change this process
 
-Read the maintainer's `todo/after-*.md` (git-ignored working notes; without
-them, ask the maintainer for the open items). Do, or raise with the
+Read the maintainer's `todo/TODOS.md` (git-ignored working notes; without
+it, ask the maintainer for the open items). Do, or raise with the
 maintainer, every item that changes how a release is made, before following
 the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
 move to CI, the item stayed in a todo file, and at the next release
@@ -27,6 +27,9 @@ watching: a run watched the moment it is created has no jobs yet, and
 `gh run watch` returns at once. They poll once a minute (`--interval 60`): by
 default `gh run watch` polls every 3 seconds, and two watches over the fuzz run
 used up the account's GitHub API limit (5,000 requests an hour, 2026-12-01).
+They run in a subshell with `pipefail`: each stops with an error when
+`gh workflow run` prints no run URL, and fails when a watched run fails
+(`--exit-status`).
 
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
@@ -70,7 +73,7 @@ workflow that has no such run, with `<workflows>` the list of them (e.g.
 `cicd-ubuntu cicd-mac cicd-wheel-test`):
 
 ```bash
-ids=$(for w in <workflows>; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done
+(set -o pipefail; ids=""; for w in <workflows>; do id=$(gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo "no run ID from gh workflow run $w" >&2; exit 1; }; ids="$ids $id"; done; sleep 10; rc=0; for id in $(echo $ids); do gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id || rc=1; done; exit $rc)
 ```
 
 ## Deep reviews of the release
@@ -98,12 +101,10 @@ Then, on each review PR:
 
 - Ask the maintainer to run `/code-review ultra <PR number>`: it is billed, and
   only the maintainer can start it.
-- Run `/claude-security` "Scan changes" at high effort, from that repo on
-  `main`, after a `git fetch`. The maintainer has accepted its time and token
-  cost for every release, so start it without asking, and do not leave its
-  confirmation question to time out. Write the tag out, since a slash command does
-  not expand `$PREV`, e.g.
-  `/claude-security scan changes --base origin/release-base/v7.1.0rc2 --effort high`.
+- Run the Claude Security change scan at high effort on the changes since
+  `$PREV`, in each repo, through the maintainer's own scan runner, as the
+  maintainer's instructions describe. If the runner cannot run, stop and tell
+  the maintainer.
 - Handle CodeRabbit's findings on the PR as well.
 
 Fix their findings like any other review's: on a feature branch, through a PR
@@ -164,7 +165,7 @@ merged in icpp-candid only), start one and watch it; `gh workflow run` prints
 the URL of the run it creates:
 
 ```bash
-id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
+(set -o pipefail; id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo 'no run ID from gh workflow run' >&2; exit 1; }; sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id)
 ```
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
@@ -180,7 +181,7 @@ total, from the manually triggered `fuzz` workflow:
 
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
-id=$(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
+(set -o pipefail; id=$(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo 'no run ID from gh workflow run' >&2; exit 1; }; sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id)
 ```
 
 It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or

@@ -30,10 +30,10 @@ by section, in order. This skill only lists what is easy to get wrong.
   as the maintainer's own instructions ("Release PRs: a deep review on top")
   describe; only the maintainer's machine has it, and it always scans at high
   effort. Run it in each repo, with the previous release tag written out
-  (e.g. `v7.3.0`, not `$PREV`) and `main` as the release branch, from the
-  repo's main checkout after pulling `main` there (a worktree cannot update
-  it), and again after a fix merges. If the runner cannot run, stop and tell
-  the maintainer. Never start the in-session `/claude-security` scan instead.
+  (e.g. `v7.3.0`, not `$PREV`), `main` as the release branch and the repo's
+  main checkout as the repo root, and again after a fix merges. Update the
+  local `main` first without switching any checkout (the guide says how). If
+  the runner cannot run, stop and tell the maintainer. Never start the in-session `/claude-security` scan instead.
 - **`/code-review ultra`** is billed and only the maintainer can start it: ask
   them to, on each review PR.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`

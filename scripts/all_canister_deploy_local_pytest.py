@@ -157,7 +157,12 @@ def test_canister(
         for path in sorted((canister_path / "test").glob("test_*.py"))
         if path != after_upgrade_path
     )
-    configs = [file.name for file in canister_path.glob("*.toml")]
+    # Not the AppleDouble files `._<name>` macOS writes on exFAT
+    configs = [
+        file.name
+        for file in canister_path.glob("*.toml")
+        if not file.name.startswith("._")
+    ]
 
     try:
         for config in configs:

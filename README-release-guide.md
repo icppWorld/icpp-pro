@@ -10,8 +10,9 @@ Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), 
 
 ## Before you start: open items that change this process
 
-Read the maintainer's `todo/TODOS.md` (git-ignored working notes; without
-it, ask the maintainer for the open items). Do, or raise with the
+Read the maintainer's `todo/TODOS.md` in the main checkout (git-ignored
+working notes, so a worktree has none; without it, ask the maintainer for the
+open items). Do, or raise with the
 maintainer, every item that changes how a release is made, before following
 the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
 move to CI, the item stayed in a todo file, and at the next release

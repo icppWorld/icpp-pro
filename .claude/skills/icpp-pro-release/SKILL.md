@@ -28,8 +28,8 @@ by section, in order. This skill only lists what is easy to get wrong.
   during long waits.
 - **The Claude Security change scan runs in the maintainer's Docker runner,**
   as the maintainer's own instructions ("Release PRs: a deep review on top")
-  describe; only the maintainer's machine has it. Run it at high effort in
-  each repo, with the previous release tag written out (e.g. `v7.3.0`, not
+  describe; only the maintainer's machine has it, and it always scans at high
+  effort. Run it in each repo, with the previous release tag written out (e.g. `v7.3.0`, not
   `$PREV`) and `main` as the release branch, after fetching and fast-forwarding
   the local `main`. If the runner cannot run, stop and tell the maintainer.
   Never start the in-session `/claude-security` scan instead.

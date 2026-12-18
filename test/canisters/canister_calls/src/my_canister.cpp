@@ -418,7 +418,8 @@ IC_Task<> bump_task() {
   co_return;
 }
 
-// Traps after its co_await: the cleanup destroys the whole chain
+// Traps after its co_await: its locals are destroyed, and the cleanup destroys
+// the chain (in the Mock IC, all but this frame: see icpp_destroy)
 IC_Task<> trap_task(CandidTypePrincipal callee) {
   FrameGuard guard;
   IC_CallResult<IC_CallReply> r =

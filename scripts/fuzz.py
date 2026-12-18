@@ -59,10 +59,12 @@ def compiler() -> str:
 
 def candid_sources() -> tuple[list[str], list[str]]:
     """icpp-candid's sources, and the include flags, for a host program"""
+    # Not the AppleDouble files `._<name>` macOS writes on exFAT
     sources = sorted(
-        [str(p) for p in (CANDID_PATH / "candid").glob("*.cpp")]
-        + [str(p) for p in (CANDID_PATH / "hooks").glob("*.cpp")]
-        + [str(p) for p in (CANDID_PATH / "vendors/hash-library").glob("*.cpp")]
+        str(p)
+        for folder in ("candid", "hooks", "vendors/hash-library")
+        for p in (CANDID_PATH / folder).glob("*.cpp")
+        if not p.name.startswith("._")
     )
     includes = [
         f"-I{p}"

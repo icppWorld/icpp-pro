@@ -218,7 +218,8 @@ extern "C" void icpp_call_cleanup(uintptr_t env) {
     if (calls->ic_api != nullptr && is_registered_ic_api(calls->ic_api)) {
       IC_AsyncAccess::attach(*calls->ic_api, entry);
     }
-    calls->root.destroy();
+    icpp_destroy(std::coroutine_handle<IC_Async::promise_type>::from_address(
+        calls->root.address()));
     delete calls;
   }
   delete slot;

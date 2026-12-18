@@ -299,9 +299,32 @@ void icpp_unhandled_exception();
 struct IC_PromiseBase {
   std::coroutine_handle<> root;         // the IC_Async of the chain
   std::coroutine_handle<> continuation; // the coroutine awaiting this task
+#if defined(__cpp_exceptions) && !defined(__wasm__)
+  bool exited_by_exception = false; // a trap left the coroutine: see below
+  void unhandled_exception() {
+    exited_by_exception = true;
+    icpp_unhandled_exception();
+  }
+#else
+  void unhandled_exception() { icpp_unhandled_exception(); }
+#endif
 };
 template <typename P>
 concept IC_Promise = std::derived_from<P, IC_PromiseBase>;
+
+// Destroys the frame of a coroutine of a chain. In the Mock IC, a trap is a
+// C++ exception that leaves the coroutine; it then counts as suspended at its
+// final suspend point, and destroy() should only destroy the promise and the
+// parameters, as the exception already destroyed the locals. clang at -O1 and
+// up destroys the locals again, a double free, so the Mock IC does not destroy
+// such a frame: it leaks the promise and the parameters. On the IC, a trap
+// never leaves a coroutine: the IC rolls the message back.
+template <IC_Promise P> void icpp_destroy(std::coroutine_handle<P> h) {
+#if defined(__cpp_exceptions) && !defined(__wasm__)
+  if (h.promise().exited_by_exception) return;
+#endif
+  h.destroy();
+}
 
 struct IC_Async::promise_type : IC_PromiseBase {
   IC_Async get_return_object() noexcept {
@@ -311,7 +334,6 @@ struct IC_Async::promise_type : IC_PromiseBase {
   std::suspend_never initial_suspend() noexcept { return {}; }
   std::suspend_never final_suspend() noexcept { return {}; }
   void return_void() noexcept {}
-  void unhandled_exception() { icpp_unhandled_exception(); }
 };
 
 // A finished task continues the coroutine that awaits it.
@@ -344,13 +366,12 @@ public:
     }
     std::suspend_always initial_suspend() noexcept { return {}; }
     IC_TaskFinalAwaiter final_suspend() noexcept { return {}; }
-    void unhandled_exception() { icpp_unhandled_exception(); }
   };
 
   IC_Task(IC_Task &&other) noexcept : m_h(other.m_h) { other.m_h = {}; }
   IC_Task &operator=(IC_Task &&other) noexcept {
     if (this != &other) {
-      if (m_h) m_h.destroy();
+      if (m_h) icpp_destroy(m_h);
       m_h = other.m_h;
       other.m_h = {};
     }
@@ -361,7 +382,7 @@ public:
   // Destroys the task's frame: a finished task, or - after a trap - a task
   // suspended at a co_await, as part of the chain the cleanup destroys.
   ~IC_Task() {
-    if (m_h) m_h.destroy();
+    if (m_h) icpp_destroy(m_h);
   }
 
   class Awaiter {

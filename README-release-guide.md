@@ -105,10 +105,11 @@ Then, on each review PR:
 - Run the Claude Security change scan at high effort on the changes since the
   previous release tag, in each repo, through the maintainer's own scan runner,
   as the maintainer's instructions describe. The release branch is `main` (the
-  version bump goes straight to `main`): fetch and fast-forward the local
-  `main` first, since the scan reads the local branch. Write the tag out (e.g.
-  `v7.3.0`): `$PREV` does not outlive the shell that set it. If the runner
-  cannot run, stop and tell the maintainer.
+  version bump goes straight to `main`), and the scan reads the local branch:
+  pull `main` in the repo's main checkout first (a worktree cannot update it)
+  and give that checkout as the repo root. Write the tag out (e.g. `v7.3.0`):
+  `$PREV` does not outlive the shell that set it. Scan again after a fix
+  merges. If the runner cannot run, stop and tell the maintainer.
 - Handle CodeRabbit's findings on the PR as well.
 
 Fix their findings like any other review's: on a feature branch, through a PR

@@ -28,9 +28,11 @@ by section, in order. This skill only lists what is easy to get wrong.
   during long waits.
 - **The Claude Security change scan runs in the maintainer's Docker runner,**
   as the maintainer's own instructions ("Release PRs: a deep review on top")
-  describe, at high effort on the changes since `$PREV`, in each repo, with
-  `main` as the release branch. If the runner cannot run, stop and tell the
-  maintainer. Never start the in-session `/claude-security` scan instead.
+  describe; only the maintainer's machine has it. Run it at high effort in
+  each repo, with the previous release tag written out (e.g. `v7.3.0`, not
+  `$PREV`) and `main` as the release branch, after fetching and fast-forwarding
+  the local `main`. If the runner cannot run, stop and tell the maintainer.
+  Never start the in-session `/claude-security` scan instead.
 - **`/code-review ultra`** is billed and only the maintainer can start it: ask
   them to, on each review PR.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`

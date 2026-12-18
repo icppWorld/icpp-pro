@@ -27,9 +27,9 @@ watching: a run watched the moment it is created has no jobs yet, and
 `gh run watch` returns at once. They poll once a minute (`--interval 60`): by
 default `gh run watch` polls every 3 seconds, and two watches over the fuzz run
 used up the account's GitHub API limit (5,000 requests an hour, 2026-12-01).
-They run in a subshell with `pipefail`: each stops with an error when
-`gh workflow run` prints no run URL, and fails when a watched run fails
-(`--exit-status`).
+The `gh workflow run` commands run in a subshell with `pipefail` and stop
+with an error when `gh workflow run` prints no run URL. Every watch fails when
+the watched run fails (`--exit-status`).
 
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
@@ -73,7 +73,7 @@ workflow that has no such run, with `<workflows>` the list of them (e.g.
 `cicd-ubuntu cicd-mac cicd-wheel-test`):
 
 ```bash
-(set -o pipefail; ids=""; for w in <workflows>; do id=$(gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo "no run ID from gh workflow run $w" >&2; exit 1; }; ids="$ids $id"; done; sleep 10; rc=0; for id in $(echo $ids); do gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id || rc=1; done; exit $rc)
+(set -o pipefail; ids=""; for w in <workflows>; do id=$(gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo "no run ID from gh workflow run $w" >&2; exit 1; }; echo "$w: run $id"; ids="$ids $id"; done; sleep 10; rc=0; for id in $(echo $ids); do gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id || rc=1; done; exit $rc)
 ```
 
 ## Deep reviews of the release
@@ -101,11 +101,13 @@ Then, on each review PR:
 
 - Ask the maintainer to run `/code-review ultra <PR number>`: it is billed, and
   only the maintainer can start it.
-- Run the Claude Security change scan at high effort on the changes since
-  `$PREV`, in each repo, with `main` as the release branch (the version bump
-  goes straight to `main`), through the maintainer's own scan runner, as the
-  maintainer's instructions describe. If the runner cannot run, stop and tell
-  the maintainer.
+- Run the Claude Security change scan at high effort on the changes since the
+  previous release tag, in each repo, through the maintainer's own scan runner,
+  as the maintainer's instructions describe. The release branch is `main` (the
+  version bump goes straight to `main`): fetch and fast-forward the local
+  `main` first, since the scan reads the local branch. Write the tag out (e.g.
+  `v7.3.0`): `$PREV` does not outlive the shell that set it. If the runner
+  cannot run, stop and tell the maintainer.
 - Handle CodeRabbit's findings on the PR as well.
 
 Fix their findings like any other review's: on a feature branch, through a PR

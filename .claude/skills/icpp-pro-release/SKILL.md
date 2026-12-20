@@ -27,10 +27,10 @@ by section, in order. This skill only lists what is easy to get wrong.
   Wait on each run with one `gh-wait run <run id>` in the background, as the
   maintainer's own instructions ("Keeping me informed") describe: it wakes
   the session when that run ends, with a time limit that fits the run (the
-  fuzz run takes about 3.5 hours). Where the guide's one-liner dispatches a
-  run and then watches it, run only its `gh workflow run` part, take the run
-  ID from the URL it prints, and wait on that ID with `gh-wait` in place of
-  the guide's `gh run watch`. Never watch in the foreground or write a
+  fuzz run takes about 3.5 hours). Wherever the guide watches a run, take
+  the run's ID (from the URL `gh workflow run` prints, or from the guide's
+  `gh run list` lookup), run only that part of its command, and wait on the
+  ID with `gh-wait` in place of the guide's `gh run watch`. Never watch in the foreground or write a
   watcher of your own. Send the maintainer a one-line status at each
   milestone and during long waits.
 - **The Claude Security change scan runs in the maintainer's Docker runner,**

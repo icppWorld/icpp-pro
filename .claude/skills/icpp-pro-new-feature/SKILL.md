@@ -40,17 +40,25 @@ Create the same branch in a sibling repo only at the moment it needs a change.
 
 ## 3. Test (guide Ceremony 3)
 
+Test through CI: push the branch and wait on its runs. The maintainer's
+laptop is old and easily overloaded, so no compile (native or wasm, even of
+one canister) and no test run happens there. Locally run only edits,
+`git`/`gh` and checks that take seconds, such as `make all-static` (format,
+lint, types). CI builds and tests the canisters you touched, among others:
+
 ```bash
-make all-static
 (cd test/canisters/<touched> && icpp build-native && icpp run-native)
 (cd test/canisters/<touched> && icpp build-wasm)
 ```
 
+Run one of these locally only to debug, and only when the maintainer says
+yes to that run.
+
 Do not run `make all-tests` or the upgrade tests locally: CI runs both on
 every icpp-pro push to the PR that changes code (`cicd-ubuntu`'s `upgrade`
-job is the upgrade test), and they must be green before merge. To debug a
-red upgrade leg, run its failing Makefile targets one at a time (the guide
-names them).
+job is the upgrade test), and they must be green before merge. Debug a red
+upgrade leg from its CI log; only with the maintainer's yes, run its failing
+Makefile targets locally one at a time (the guide names them).
 
 The sibling repos are verified in CI by `siblings-verify`, on a push that
 changes its paths (source, scripts, build files): icpp-docs on every such
@@ -75,8 +83,9 @@ Contributing); no red CI on an icpp-candid PR means nothing ran.
   no trailers, no `--no-verify`. Push only when the user asks.
 - PRs: one per changed repo from the same branch name, cross-referencing the
   icpp-pro PR. Merge them in the order of the guide's Branching & PRs
-  (icpp-candid first), then start a new `siblings-verify` run on `main` and watch it
-  (the guide has the command).
+  (icpp-candid first), then start a new `siblings-verify` run on `main` (the
+  guide has the command) and wait on its run ID with one `gh-wait` in the
+  background, as the icpp-pro-verify-siblings skill describes.
 - Reviews: as defined in the README's Contributing section (the only place
   they are defined). CodeRabbit's GitHub findings go through
   `/coderabbit:autofix`; it never blocks a merge.

@@ -24,11 +24,14 @@ branch for a full check before the merge, or for an icpp-candid change:
 ```
 
 `gh workflow run` prints the URL of the run it creates, so this watches that
-run; older `gh` releases (2.83 and before) print nothing, so check
-`gh --version` (2.103 works). The 10-second wait is needed: a run watched the
-moment it is created has no jobs yet, and `gh run watch` returns at once.
-`--interval 60` keeps a long watch under the GitHub API limit (the default
-polls every 3 seconds).
+run; it needs `gh` >= 2.87.0 (README-contributors-guide.md, "Install GitHub
+CLI"). The 10-second wait is needed: a run watched the moment it is created
+has no jobs yet, and `gh run watch` returns at once. `--interval 60` keeps a
+long watch under the GitHub API limit (the default polls every 3 seconds).
+In an agent session, run only the `gh workflow run` part, take the run ID
+from the URL it prints, and wait on it with one `gh-wait run <run id>` in the
+background, as the maintainer's own instructions ("Keeping me informed")
+describe, in place of the foreground `gh run watch`.
 
 For a change in a sibling only, icpp-pro has no branch of that name: run it on
 `main` with an override for each sibling that has the branch (guide
@@ -45,8 +48,8 @@ can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or
 Never run `make siblings-verify-api` or `siblings-verify-full` on the laptop:
 together the legs start dozens of clang processes and a local network per demo
 canister, more than a laptop's memory holds. When a CI log does not explain
-a failure, reproduce one leg at a time at low parallelism, and ask the
-maintainer first if it is more than the docs build or a single canister.
+a failure, ask the maintainer before any local run; with their yes,
+reproduce one leg at a time at low parallelism.
 
 The demos leg uploads its log on every run as the artifact
 `siblings-verify-logs-demos` (`gh run download <run id> -n siblings-verify-logs-demos`).

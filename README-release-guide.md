@@ -19,15 +19,17 @@ todo file, and at the next release (2026-11-28) this guide's local run crashed
 the laptop twice.
 
 Every release gate runs in CI. During a release the laptop runs no tests,
-only light steps such as `make check-sibling-pins` and the follow-up deploys.
+only light steps such as `make check-sibling-pins`. The follow-up redeploys of
+greet and api-reference build their wasm on the laptop: until CI builds those
+wasms, ask the maintainer for a yes before each of these builds.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
-URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
-`gh --version` (2.103 works) and upgrade first. They wait 10 seconds before
-watching: a run watched the moment it is created has no jobs yet, and
-`gh run watch` returns at once. They poll once a minute (`--interval 60`): by
-default `gh run watch` polls every 3 seconds, and two watches over the fuzz run
-used up the account's GitHub API limit (5,000 requests an hour, 2026-12-01).
+URL it prints, which needs `gh` >= 2.87.0 (README-contributors-guide.md,
+"Install GitHub CLI"). They wait 10 seconds before watching: a run watched the
+moment it is created has no jobs yet, and `gh run watch` returns at once.
+They poll once a minute (`--interval 60`): by default `gh run watch` polls
+every 3 seconds, and two watches over the fuzz run used up the account's GitHub
+API limit (5,000 requests an hour, 2026-12-01).
 The `gh workflow run` commands run in a subshell with `pipefail` and stop
 with an error when `gh workflow run` prints no run URL. Every watch fails when
 the watched run fails (`--exit-status`).
@@ -284,6 +286,7 @@ deployments" on the run's page.
 ## Follow up steps
 
 - Redeploy greet canister to IC, as the identity that controls it on mainnet.
+  It builds the wasm on the laptop: ask the maintainer for a yes first.
   The machine-wide active identity is usually `anonymous`, which cannot deploy,
   so the name comes from `.icp-identity` at the repo root (git-ignored, one
   line, per developer - see README-contributors-guide.md):
@@ -305,13 +308,14 @@ deployments" on the run's page.
   - `make check-sibling-pins` is green once the icpp-demos pin and llama's bump
     have merged and your sibling clones are pulled.
 - Release new docs (the `icpp-docs` repo):
-  - Update the version label in `mkdocs.yml` nav, `docs/index.md`, and add the
-    release to `docs/release-notes.md`
+  - Update the version label in the `mkdocs.yml` nav (the only place it is),
+    and add the release to `docs/release-notes.md`
   - `make site-build` and `make icp-deploy` (from icpp-docs)
 - Announcement in OpenChat
 - Update icpp-demos
   - Redeploy canister of api-reference, as the identity in icpp-demos'
-    own `.icp-identity` (from icpp-demos):
+    own `.icp-identity` (from icpp-demos). It builds the wasm on the laptop:
+    ask the maintainer for a yes first.
     ```
     make api-reference-deploy-ic
     ```

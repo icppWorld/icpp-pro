@@ -165,7 +165,17 @@ Use `make all-canister-deploy-local-pytest CANISTERS=<canister> ICPP_PRO_TEST_ID
 to run a canister's tests as a different identity. Without `CANISTERS` it
 deploys every test canister: CI does that, never a laptop.
 
+### Install GitHub CLI
 
+The guides start CI runs with `gh workflow run` and watch them by the run ID
+it prints. Version >= 2.87.0 of [GitHub CLI](https://cli.github.com/) (`gh`)
+is required: older releases print no run URL, and those commands stop with
+`no run ID from gh workflow run`.
+
+```bash
+# verify the version
+gh --version
+```
 
 ### Install `didc`
 

@@ -7,3 +7,4 @@
 # PR #140: the CodeRabbit and review fixes change only docs; start the required checks.
 # PR feature/release-docs changes only docs and skills; start the required checks.
 # Second push of PR #141 (docs and skills only): start the required checks again.
+# PR #144: the CLAUDE.md push changes only docs; start the required checks.

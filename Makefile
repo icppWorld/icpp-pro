@@ -123,10 +123,12 @@ export ICPP_PRO_TEST_IDENTITY
 # exact check. Grepping `icp identity list` is not: its lines carry the
 # principal too, and `grep -w` treats `-` as a word boundary, so a name like
 # `icpp-pro-testing-old` would match `icpp-pro-testing`.
+# `icp identity new` prints the seed phrase on stdout, which would land in the
+# public CI logs: drop stdout and keep stderr (warnings and errors).
 .PHONY: icpp-pro-test-identity
 icpp-pro-test-identity:
 	@icp identity principal --identity "$(ICPP_PRO_TEST_IDENTITY)" >/dev/null 2>&1 || \
-	  icp identity new "$(ICPP_PRO_TEST_IDENTITY)" --storage plaintext
+	  icp identity new "$(ICPP_PRO_TEST_IDENTITY)" --storage plaintext >/dev/null
 
 # The identity to deploy to mainnet as. It must control the greet canister.
 # Read from `.icp-identity`, which is per developer and never committed. Override
@@ -194,9 +196,9 @@ check-decoder-reads:
 # Backward-compatibility gate: a canister built & deployed with the released
 # icpp-pro must upgrade in place to a build from this dev tree, state intact.
 # CI runs the targets below, all but upgrade-test-llama, in the legs of
-# cicd-ubuntu's `upgrade` job; run one here only to debug its leg. Never two
-# at once: each stops and cleans a project-local network, and both
-# canister_upgrade runs share one.
+# cicd-ubuntu's `upgrade` job; run one here only to debug its leg, and only
+# with the maintainer's yes. Never two at once: each stops and cleans a
+# project-local network, and both canister_upgrade runs share one.
 
 # The released wasm's canister_pre_upgrade runs on a real replica here - the
 # one path all-tests' dev->dev upgrade cannot cover. Needs a release >= 6.1.0.

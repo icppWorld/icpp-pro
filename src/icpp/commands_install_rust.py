@@ -181,6 +181,8 @@ def installed_versions() -> str:
     """
     locks = hashlib.sha256()
     for lock in sorted(CARGO_LOCKS.glob("*.Cargo.lock")):
+        if config_default.is_appledouble(lock):  # `._<name>`, macOS on exFAT
+            continue
         locks.update(lock.read_bytes())
     return (
         f"rust {__version_rust__}, wasi2ic {__version_wasi2ic__}, "

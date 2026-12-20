@@ -5,6 +5,7 @@
 #if defined(__cpp_impl_coroutine)
 
 #include <cstring>
+#include <exception>
 #include <limits>
 #include <utility>
 
@@ -180,6 +181,9 @@ extern "C" void icpp_call_callback(uintptr_t env) {
   // after the co_await traps, these lines are never reached, and the cleanup
   // callback deletes the state instead.
   calls->handle.resume();
+#if !defined(__wasm__)
+  icpp_rethrow_trap(false); // the cleanup callback destroys the chain
+#endif
   delete calls;
   delete slot;
   end_callback();
@@ -191,8 +195,7 @@ extern "C" void icpp_call_callback(uintptr_t env) {
 // - The last response trapped - the code after the co_await: the coroutines
 //   are suspended at their co_awaits again. Destroy the root of the chain,
 //   which destroys the tasks it awaits, to free their frames. In the Mock IC,
-//   the coroutine that trapped is not suspended: the trap left it as an
-//   exception, which destroyed its locals, and icpp_destroy leaves its frame.
+//   the coroutine that trapped is suspended at its final suspend point.
 // - Another response trapped, before any code of the coroutine ran: record
 //   the error; a later response resumes the coroutine.
 extern "C" void icpp_call_cleanup(uintptr_t env) {
@@ -220,8 +223,7 @@ extern "C" void icpp_call_cleanup(uintptr_t env) {
     if (calls->ic_api != nullptr && is_registered_ic_api(calls->ic_api)) {
       IC_AsyncAccess::attach(*calls->ic_api, entry);
     }
-    icpp_destroy(std::coroutine_handle<IC_Async::promise_type>::from_address(
-        calls->root.address()));
+    calls->root.destroy();
     delete calls;
   }
   delete slot;
@@ -466,6 +468,41 @@ void icpp_unhandled_exception() {
   IC_API::trap("IC_Async / IC_Task: unhandled exception");
 #endif
 }
+
+#if !defined(__wasm__)
+// The Mock IC: the trap of a coroutine, until icpp_rethrow_trap rethrows it.
+// Mock IC tests run on one thread, and a trap is rethrown as soon as control
+// leaves its chain, so there is at most one at a time.
+namespace {
+std::exception_ptr g_trap;
+std::coroutine_handle<> g_trap_root;
+} // namespace
+
+void icpp_store_trap(std::coroutine_handle<> root) {
+  g_trap = std::current_exception();
+  g_trap_root = root;
+}
+
+void icpp_rethrow_trap(bool destroy_root) {
+  if (!g_trap) return;
+  std::exception_ptr trap = std::exchange(g_trap, nullptr);
+  std::coroutine_handle<> root = std::exchange(g_trap_root, nullptr);
+  if (destroy_root && root) root.destroy();
+  std::rethrow_exception(trap);
+}
+
+// The trap happened in the exported method's own message: no call of the
+// chain is in flight, so no cleanup callback will destroy it.
+IC_Async::~IC_Async() noexcept(false) {
+  if (std::uncaught_exceptions() > 0) {
+    // Already unwinding from another exception: that one goes on
+    if (g_trap_root) std::exchange(g_trap_root, nullptr).destroy();
+    g_trap = nullptr;
+    return;
+  }
+  icpp_rethrow_trap(true);
+}
+#endif
 
 void icpp_call_error_trap(const IC_CallError &error) {
   IC_API::trap("IC_CallResult::value(): " + error.to_string());

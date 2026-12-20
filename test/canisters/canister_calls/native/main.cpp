@@ -435,17 +435,29 @@ int main() {
   }
   mockIC.set_auto_drain(true);
 
-  // The code after a co_await traps: its locals are destroyed (on the IC, the
-  // cleanup frees the frame; in the Mock IC, the trap's exception destroys
-  // them, see icpp_destroy), and the call is no longer in flight. (The Mock IC
-  // does not roll back g_after.)
+  // The code after a co_await traps: its locals and parameters are destroyed
+  // (on the IC by the cleanup; in the Mock IC, the trap's exception destroys
+  // the locals and the cleanup the rest), and the call is no longer in
+  // flight. (The Mock IC does not roll back g_after.)
   mockIC.run_trap_test("call_then_trap self", call_then_trap, P_SELF,
                        silent_on_trap, my_principal);
   // (before, after, destroyed, calls_in_flight, held_done)
   mockIC.run_test("get_state after call_then_trap", get_state, EMPTY,
                   "4449444c0005787878797e01000000000000000100000000000000"
-                  "01000000000000000000000000",
+                  "02000000000000000000000000",
                   silent_on_trap, my_principal);
+  {
+    // A trap before the first co_await - here a bad argument - in the
+    // exported method's own message: no cleanup callback runs. On the IC the
+    // trap rolls back the frame; the Mock IC destroys it, with its parameter.
+    State before = read_state(mockIC, my_principal);
+    mockIC.run_trap_test("call_then_trap, no argument", call_then_trap, EMPTY,
+                         silent_on_trap, my_principal);
+    State after = read_state(mockIC, my_principal);
+    check(after.destroyed == before.destroyed + 1 &&
+              after.before == before.before && after.in_flight == 0,
+          "call_then_trap, no argument: the frame's parameter destroyed");
+  }
 
   // A coroutine that awaits another coroutine: IC_Task
   run_text_test(mockIC, "task_greet self", task_greet, GREET_SELF,
@@ -461,16 +473,14 @@ int main() {
                   my_principal);
   {
     // A trap in a task, after its co_await: the locals of the task and of the
-    // root are destroyed. The root is suspended at its co_await, so also in
-    // the Mock IC the cleanup's destroy() frees it. (The Mock IC does not roll
+    // root are destroyed, and the task's parameter. (The Mock IC does not roll
     // back g_after.)
     State before = read_state(mockIC, my_principal);
     mockIC.run_trap_test("task_then_trap self", task_then_trap, P_SELF,
                          silent_on_trap, my_principal);
     State after = read_state(mockIC, my_principal);
-    check(
-        after.destroyed == before.destroyed + 2 && after.in_flight == 0,
-        "task_then_trap: the locals of both frames destroyed, no call in flight");
+    check(after.destroyed == before.destroyed + 3 && after.in_flight == 0,
+          "task_then_trap: both frames destroyed, no call in flight");
   }
 
   // Several calls at once: IC_CallAll

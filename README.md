@@ -69,8 +69,10 @@ The source code is open source and available at:
   starts; a run started by hand does not satisfy them. A push that changes no
   code path starts none, so give each such push to a pull request a one-line
   change to `.github/trigger.txt`.
-- Nothing heavier than the affected canisters runs on a laptop, except one
-  upgrade leg's target, to debug that leg.
+- Every compile (native or wasm, even of one canister) and every test run
+  happens in CI: the maintainer's laptop is old and easily overloaded. Locally
+  run only edits, `git`/`gh` and checks that take seconds; a local build or
+  test, even to debug one leg, needs the maintainer's yes first.
 - CodeRabbit on GitHub reviews each pull request when it opens. Each of its
   findings gets a fix, or a reply saying why not. Ask it for a re-review
   (`@coderabbitai review`) only after a code fix of a real finding. It does

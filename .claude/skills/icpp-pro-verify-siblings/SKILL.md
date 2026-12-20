@@ -48,8 +48,8 @@ can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or
 Never run `make siblings-verify-api` or `siblings-verify-full` on the laptop:
 together the legs start dozens of clang processes and a local network per demo
 canister, more than a laptop's memory holds. When a CI log does not explain
-a failure, reproduce one leg at a time at low parallelism, and ask the
-maintainer first if it is more than the docs build or a single canister.
+a failure, ask the maintainer before any local run; with their yes,
+reproduce one leg at a time at low parallelism.
 
 The demos leg uploads its log on every run as the artifact
 `siblings-verify-logs-demos` (`gh run download <run id> -n siblings-verify-logs-demos`).

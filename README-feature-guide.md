@@ -120,6 +120,12 @@ follow the existing header conventions; C++17-compatible.
 
 ## Ceremony 3 — Test (icpp-pro)
 
+Test through CI: push the branch and wait on its runs. Every compile (native
+or wasm, even of one canister) and every test run happens there, because the
+maintainer's laptop is old and easily overloaded; locally run only edits,
+`git`/`gh` and checks that take seconds. These are among the commands CI
+runs; run one locally only to debug, and only with the maintainer's yes:
+
 ```bash
 conda activate icpp-pro
 make all-static                  # clang-format + black + pylint + mypy
@@ -139,8 +145,9 @@ deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 `upgrade` job of `cicd-ubuntu`, one leg per canister below, in parallel. A
 break shows up in the PR that causes it, and the release needs no local run.
 An icpp-candid change is tested once icpp-pro's CI runs on its branch of the
-same name (README.md, Contributing). To debug a red leg locally, run its
-failing Makefile targets one at a time (named below; a leg can run two).
+same name (README.md, Contributing). Debug a red leg from its CI log; only
+with the maintainer's yes, run its failing Makefile targets locally one at a
+time (named below; a leg can run two).
 
 It upgrades two canisters, `canister_upgrade` twice:
 
@@ -223,8 +230,9 @@ their own workflows accept the refs (`workflow_call`).
   from PyPI at the version its `docker-compose.yml` pins, so it can only test a
   published release: it is part of llama_cpp_canister's own release process,
   after its pin bump.
-- **Locally,** run at most one sibling at a time, at low parallelism, and only
-  when a CI log does not explain a failure: e.g.
+- **Locally,** only with the maintainer's yes, run at most one sibling at a
+  time, at low parallelism, and only when a CI log does not explain a
+  failure: e.g.
   `make siblings-verify-docs` (seconds), or one demo canister by hand. Never
   `make siblings-verify-api` or `siblings-verify-full` as a whole.
 

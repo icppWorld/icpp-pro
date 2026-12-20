@@ -40,17 +40,25 @@ Create the same branch in a sibling repo only at the moment it needs a change.
 
 ## 3. Test (guide Ceremony 3)
 
+Test through CI: push the branch and wait on its runs. The maintainer's
+laptop is old and easily overloaded, so no compile (native or wasm, even of
+one canister) and no test run happens there; locally only edits, `git`/`gh`
+and checks that take seconds. CI runs, among others:
+
 ```bash
 make all-static
 (cd test/canisters/<touched> && icpp build-native && icpp run-native)
 (cd test/canisters/<touched> && icpp build-wasm)
 ```
 
+Run one of these locally only to debug, and only when the maintainer says
+yes to that run.
+
 Do not run `make all-tests` or the upgrade tests locally: CI runs both on
 every icpp-pro push to the PR that changes code (`cicd-ubuntu`'s `upgrade`
-job is the upgrade test), and they must be green before merge. To debug a
-red upgrade leg, run its failing Makefile targets one at a time (the guide
-names them).
+job is the upgrade test), and they must be green before merge. Debug a red
+upgrade leg from its CI log; only with the maintainer's yes, run its failing
+Makefile targets locally one at a time (the guide names them).
 
 The sibling repos are verified in CI by `siblings-verify`, on a push that
 changes its paths (source, scripts, build files): icpp-docs on every such

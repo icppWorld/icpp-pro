@@ -59,6 +59,10 @@ by section, in order. This skill only lists what is easy to get wrong.
   upgrade test, CI, `make check-sibling-pins` but for the sibling pins).
   Publishing is CI-only (trusted publishing); a red release leg means nothing
   was published.
+- **The mainnet redeploys of greet and api-reference build wasm on the
+  laptop,** which is old and easily overloaded. Until CI builds those wasms,
+  ask the maintainer for a yes before each of these builds; nothing else in
+  the release compiles or tests on the laptop.
 - **After the release:**
   - bump the icpp-demos pin, and release the docs (icpp-docs' version label,
     index and release notes, then deploy);

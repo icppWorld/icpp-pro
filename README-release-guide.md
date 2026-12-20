@@ -23,11 +23,11 @@ only light steps such as `make check-sibling-pins` and the follow-up deploys.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
 URL it prints, which needs `gh` >= 2.87.0 (README-contributors-guide.md,
-"Install GitHub CLI"). They wait 10 seconds before
-watching: a run watched the moment it is created has no jobs yet, and
-`gh run watch` returns at once. They poll once a minute (`--interval 60`): by
-default `gh run watch` polls every 3 seconds, and two watches over the fuzz run
-used up the account's GitHub API limit (5,000 requests an hour, 2026-12-01).
+"Install GitHub CLI"). They wait 10 seconds before watching: a run watched the
+moment it is created has no jobs yet, and `gh run watch` returns at once.
+They poll once a minute (`--interval 60`): by default `gh run watch` polls
+every 3 seconds, and two watches over the fuzz run used up the account's GitHub
+API limit (5,000 requests an hour, 2026-12-01).
 The `gh workflow run` commands run in a subshell with `pipefail` and stop
 with an error when `gh workflow run` prints no run URL. Every watch fails when
 the watched run fails (`--exit-status`).

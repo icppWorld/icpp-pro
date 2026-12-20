@@ -25,10 +25,9 @@ branch for a full check before the merge, or for an icpp-candid change:
 
 `gh workflow run` prints the URL of the run it creates, so this watches that
 run; it needs `gh` >= 2.87.0 (README-contributors-guide.md, "Install GitHub
-CLI"). The 10-second wait is needed: a run watched the
-moment it is created has no jobs yet, and `gh run watch` returns at once.
-`--interval 60` keeps a long watch under the GitHub API limit (the default
-polls every 3 seconds).
+CLI"). The 10-second wait is needed: a run watched the moment it is created
+has no jobs yet, and `gh run watch` returns at once. `--interval 60` keeps a
+long watch under the GitHub API limit (the default polls every 3 seconds).
 
 For a change in a sibling only, icpp-pro has no branch of that name: run it on
 `main` with an override for each sibling that has the branch (guide

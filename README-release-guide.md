@@ -10,12 +10,13 @@ Follow ALL the steps of the [Contributors Guide](README-contributors-guide.md), 
 
 ## Before you start: open items that change this process
 
-Read the maintainer's `todo/after-*.md` (git-ignored working notes; without
-them, ask the maintainer for the open items). Do, or raise with the
-maintainer, every item that changes how a release is made, before following
-the steps below: on 2026-11-18 the maintainer asked for the sibling checks to
-move to CI, the item stayed in a todo file, and at the next release
-(2026-11-28) this guide's local run crashed the laptop twice.
+Read the maintainer's `todo/TODOS.md` in the main checkout (git-ignored
+working notes, so a worktree has none; without it, ask the maintainer for the
+open items). Do, or raise with the maintainer, every item that changes how a
+release is made, before following the steps below: on 2026-11-18 the
+maintainer asked for the sibling checks to move to CI, the item stayed in a
+todo file, and at the next release (2026-11-28) this guide's local run crashed
+the laptop twice.
 
 Every release gate runs in CI. During a release the laptop runs no tests,
 only light steps such as `make check-sibling-pins` and the follow-up deploys.
@@ -27,6 +28,9 @@ watching: a run watched the moment it is created has no jobs yet, and
 `gh run watch` returns at once. They poll once a minute (`--interval 60`): by
 default `gh run watch` polls every 3 seconds, and two watches over the fuzz run
 used up the account's GitHub API limit (5,000 requests an hour, 2026-12-01).
+The `gh workflow run` commands run in a subshell with `pipefail` and stop
+with an error when `gh workflow run` prints no run URL. Every watch fails when
+the watched run fails (`--exit-status`).
 
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
@@ -70,7 +74,7 @@ workflow that has no such run, with `<workflows>` the list of them (e.g.
 `cicd-ubuntu cicd-mac cicd-wheel-test`):
 
 ```bash
-ids=$(for w in <workflows>; do gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2; done); sleep 10; for id in $ids; do gh run watch --interval 60 -R icppWorld/icpp-pro $id; done
+(set -o pipefail; ids=""; for w in <workflows>; do id=$(gh workflow run $w.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo "no run ID from gh workflow run $w" >&2; exit 1; }; echo "$w: run $id"; ids="$ids $id"; done; sleep 10; rc=0; for id in $(echo $ids); do gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id || rc=1; done; exit $rc)
 ```
 
 ## Deep reviews of the release
@@ -98,12 +102,17 @@ Then, on each review PR:
 
 - Ask the maintainer to run `/code-review ultra <PR number>`: it is billed, and
   only the maintainer can start it.
-- Run `/claude-security` "Scan changes" at high effort, from that repo on
-  `main`, after a `git fetch`. The maintainer has accepted its time and token
-  cost for every release, so start it without asking, and do not leave its
-  confirmation question to time out. Write the tag out, since a slash command does
-  not expand `$PREV`, e.g.
-  `/claude-security scan changes --base origin/release-base/v7.1.0rc2 --effort high`.
+- Run the Claude Security change scan at high effort on the changes since the
+  previous release tag, in each repo, through the maintainer's own scan runner,
+  as the maintainer's instructions describe. The release branch is `main` (the
+  version bump goes straight to `main`), and the scan reads the local branch.
+  Give the repo's main checkout as the repo root, and update its `main` first:
+  check that the checkout is on a clean `main` (Checkout `main` Branch), then
+  run `git pull --ff-only` there, then check that `main` equals `origin/main`
+  (`git rev-parse main origin/main`). If any step fails, stop and ask the
+  maintainer. Write the previous tag out (e.g. `v7.3.0`): the scan runs in
+  another shell, where `$PREV` is empty. Scan again after a fix merges. If the
+  runner cannot run, stop and tell the maintainer.
 - Handle CodeRabbit's findings on the PR as well.
 
 Fix their findings like any other review's: on a feature branch, through a PR
@@ -115,7 +124,7 @@ After the release, close each review PR and delete its base branch. Do not use
 
 ```bash
 gh pr close <PR number>
-git push origin --delete "release-base/$PREV"
+git push origin --delete release-base/<previous tag>
 ```
 
 ## What CI already tests
@@ -153,7 +162,7 @@ it with every leg, the demos leg included; watch the run of that commit (a
 later push to `main` cancels it, and moves the commits to tag):
 
 ```bash
-gh run watch --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --event push --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --event push --commit <sha> --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 Every leg must pass on the icpp-pro and icpp-candid commits you are about to
@@ -164,7 +173,7 @@ merged in icpp-candid only), start one and watch it; `gh workflow run` prints
 the URL of the run it creates:
 
 ```bash
-id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
+(set -o pipefail; id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref main | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo 'no run ID from gh workflow run' >&2; exit 1; }; sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id)
 ```
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
@@ -180,7 +189,7 @@ total, from the manually triggered `fuzz` workflow:
 
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
-id=$(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
+(set -o pipefail; id=$(gh workflow run fuzz.yml -R icppWorld/icpp-pro --ref main -f seconds=3600 | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo 'no run ID from gh workflow run' >&2; exit 1; }; sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id)
 ```
 
 It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
@@ -230,7 +239,7 @@ git push origin vx.y.z
 Watch the run to completion — **a red leg means nothing was published**:
 
 ```bash
-gh run watch --interval 60 -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --exit-status --interval 60 -R icppWorld/icpp-candid $(gh run list -R icppWorld/icpp-candid --workflow release.yml --branch vx.y.z --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 The run of the tag takes a few seconds to show up in `gh run list`.

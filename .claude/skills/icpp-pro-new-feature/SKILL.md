@@ -42,11 +42,11 @@ Create the same branch in a sibling repo only at the moment it needs a change.
 
 Test through CI: push the branch and wait on its runs. The maintainer's
 laptop is old and easily overloaded, so no compile (native or wasm, even of
-one canister) and no test run happens there; locally only edits, `git`/`gh`
-and checks that take seconds. CI runs, among others:
+one canister) and no test run happens there. Locally run only edits,
+`git`/`gh` and checks that take seconds, such as `make all-static` (format,
+lint, types). CI builds and tests the canisters you touched, among others:
 
 ```bash
-make all-static
 (cd test/canisters/<touched> && icpp build-native && icpp run-native)
 (cd test/canisters/<touched> && icpp build-wasm)
 ```

@@ -71,8 +71,9 @@ The source code is open source and available at:
   change to `.github/trigger.txt`.
 - Every compile (native or wasm, even of one canister) and every test run
   happens in CI: the maintainer's laptop is old and easily overloaded. Locally
-  run only edits, `git`/`gh` and checks that take seconds; a local build or
-  test, even to debug one leg, needs the maintainer's yes first.
+  run only edits, `git`/`gh` and checks that take seconds (format, lint,
+  types: `make all-static`); a local build or test, even to debug one leg,
+  needs the maintainer's yes first.
 - CodeRabbit on GitHub reviews each pull request when it opens. Each of its
   findings gets a fix, or a reply saying why not. Ask it for a re-review
   (`@coderabbitai review`) only after a code fix of a real finding. It does

@@ -122,13 +122,18 @@ follow the existing header conventions; C++17-compatible.
 
 Test through CI: push the branch and wait on its runs. Every compile (native
 or wasm, even of one canister) and every test run happens there, because the
-maintainer's laptop is old and easily overloaded; locally run only edits,
-`git`/`gh` and checks that take seconds. These are among the commands CI
-runs; run one locally only to debug, and only with the maintainer's yes:
+maintainer's laptop is old and easily overloaded. Locally run only edits,
+`git`/`gh` and checks that take seconds:
 
 ```bash
 conda activate icpp-pro
 make all-static                  # clang-format + black + pylint + mypy
+```
+
+The canister builds and tests are among the commands CI runs; run one
+locally only to debug, and only with the maintainer's yes:
+
+```bash
 make install-didc                # once: the native tests in Candid text run didc
 # targeted, for the canisters you touched:
 (cd test/canisters/<canister> && icpp build-native && icpp run-native)

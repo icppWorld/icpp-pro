@@ -250,3 +250,14 @@ def test__a_folder_without_a_marker_is_installed_again(downloads: List[Path]) ->
     (config_default.WASI_SDK_COMPILER_ROOT / "bin").mkdir(parents=True)
     commands_install_wasi_sdk.install_wasi_sdk()
     assert len(downloads) == 1
+
+
+def test__the_lockfiles_hash_skips_appledouble_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On exFAT, macOS writes `._<name>` next to each lockfile
+    monkeypatch.setattr(commands_install_rust, "CARGO_LOCKS", tmp_path)
+    (tmp_path / "wasi2ic.Cargo.lock").write_text("lock", encoding="utf-8")
+    before = commands_install_rust.installed_versions()
+    (tmp_path / "._wasi2ic.Cargo.lock").write_bytes(b"\x00\x05\x16\x07")
+    assert commands_install_rust.installed_versions() == before

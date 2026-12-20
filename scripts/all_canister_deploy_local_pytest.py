@@ -157,11 +157,12 @@ def test_canister(
         for path in sorted((canister_path / "test").glob("test_*.py"))
         if path != after_upgrade_path
     )
-    # Not the AppleDouble files `._<name>` macOS writes on exFAT
+    # Not the AppleDouble files `._<name>` macOS writes on exFAT, and not the
+    # native-only configs icpp-native-*.toml (all_canister_native.py runs them)
     configs = [
         file.name
         for file in canister_path.glob("*.toml")
-        if not file.name.startswith("._")
+        if not file.name.startswith(("._", "icpp-native-"))
     ]
 
     try:

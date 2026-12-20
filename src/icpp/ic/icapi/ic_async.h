@@ -248,6 +248,12 @@ private:
 class IC_Async {
 public:
   struct promise_type;
+#if !defined(__wasm__)
+  // Drop the IC_Async at once, as greet() above does: the Mock IC raises a
+  // trap before the coroutine's first co_await when the IC_Async is destroyed.
+  // Kept in a variable or a container, the trap would come late, or not at all.
+  ~IC_Async() noexcept(false);
+#endif
 };
 
 // The return type of a coroutine that another coroutine co_awaits, to get its
@@ -289,21 +295,38 @@ private:
 // Implementation details
 
 [[noreturn]] void icpp_call_error_trap(const IC_CallError &error);
-// Rethrows in the Mock IC, where a trap is a C++ exception; traps on the IC.
+// Traps: the unhandled exception of a coroutine on the IC.
 void icpp_unhandled_exception();
+#if !defined(__wasm__)
+// The Mock IC: stores the exception of a trap in a coroutine of the chain of
+// root, for icpp_rethrow_trap.
+void icpp_store_trap(std::coroutine_handle<> root);
+// The Mock IC: rethrows a stored trap. Without a chain, it first destroys the
+// root of the trap's chain, which no cleanup callback will destroy. With one,
+// the trap must be of that chain, which its cleanup callback destroys.
+void icpp_rethrow_trap(std::coroutine_handle<> chain);
+#endif
 
 // Every coroutine of a chain - the IC_Async started from the exported method,
 // and the IC_Tasks it awaits - knows the root of the chain: the IC_Async. A
 // call resumes the innermost coroutine; after a trap, the cleanup destroys
 // the root, whose destructor destroys the tasks it awaits, and so on.
+//
+// In the Mock IC, a trap is a C++ exception. It does not leave the coroutine:
+// unhandled_exception() stores it, the coroutine suspends at its final suspend
+// point, and the code that resumed or started the chain rethrows it. The frame
+// then is destroyed like any suspended frame: its promise and parameters too.
+// An exception that left the coroutine would make clang at -O1 and up destroy
+// the frame's locals twice, in destroy(). On the IC, a trap never leaves a
+// coroutine: the IC rolls the message back.
 struct IC_PromiseBase {
   std::coroutine_handle<> root;         // the IC_Async of the chain
   std::coroutine_handle<> continuation; // the coroutine awaiting this task
-#if !defined(__wasm__) // native: the same layout with or without exceptions
-  bool exited_by_exception = false; // a trap left the coroutine: see below
+#if !defined(__wasm__)  // native: the same layout with or without exceptions
+  bool trapped = false; // stored a trap: suspends at the final suspend point
   void unhandled_exception() {
-    exited_by_exception = true;
-    icpp_unhandled_exception();
+    trapped = true;
+    icpp_store_trap(root);
   }
 #else
   void unhandled_exception() { icpp_unhandled_exception(); }
@@ -312,27 +335,24 @@ struct IC_PromiseBase {
 template <typename P>
 concept IC_Promise = std::derived_from<P, IC_PromiseBase>;
 
-// Destroys the frame of a coroutine of a chain. In the Mock IC, a trap is a
-// C++ exception that leaves the coroutine; it then counts as suspended at its
-// final suspend point, and destroy() should only destroy the promise and the
-// parameters, as the exception already destroyed the locals. clang at -O1 and
-// up destroys the locals again, a double free, so the Mock IC does not destroy
-// such a frame: it leaks the promise and the parameters. On the IC, a trap
-// never leaves a coroutine: the IC rolls the message back.
-template <IC_Promise P> void icpp_destroy(std::coroutine_handle<P> h) {
-#if !defined(__wasm__)
-  if (h.promise().exited_by_exception) return;
-#endif
-  h.destroy();
-}
-
 struct IC_Async::promise_type : IC_PromiseBase {
   IC_Async get_return_object() noexcept {
     root = std::coroutine_handle<promise_type>::from_promise(*this);
     return {};
   }
   std::suspend_never initial_suspend() noexcept { return {}; }
+#if !defined(__wasm__)
+  // The frame frees itself, unless a trap is stored: see IC_PromiseBase
+  struct FinalAwaiter {
+    bool trapped;
+    bool await_ready() const noexcept { return !trapped; }
+    void await_suspend(std::coroutine_handle<>) const noexcept {}
+    void await_resume() const noexcept {}
+  };
+  FinalAwaiter final_suspend() noexcept { return {trapped}; }
+#else
   std::suspend_never final_suspend() noexcept { return {}; }
+#endif
   void return_void() noexcept {}
 };
 
@@ -341,6 +361,10 @@ struct IC_TaskFinalAwaiter {
   bool await_ready() const noexcept { return false; }
   template <IC_Promise P>
   std::coroutine_handle<> await_suspend(std::coroutine_handle<P> h) noexcept {
+#if !defined(__wasm__)
+    // A stored trap goes back to the code that resumed the chain
+    if (h.promise().trapped) return std::noop_coroutine();
+#endif
     return h.promise().continuation;
   }
   void await_resume() const noexcept {}
@@ -371,7 +395,7 @@ public:
   IC_Task(IC_Task &&other) noexcept : m_h(other.m_h) { other.m_h = {}; }
   IC_Task &operator=(IC_Task &&other) noexcept {
     if (this != &other) {
-      if (m_h) icpp_destroy(m_h);
+      if (m_h) m_h.destroy();
       m_h = other.m_h;
       other.m_h = {};
     }
@@ -382,7 +406,7 @@ public:
   // Destroys the task's frame: a finished task, or - after a trap - a task
   // suspended at a co_await, as part of the chain the cleanup destroys.
   ~IC_Task() {
-    if (m_h) icpp_destroy(m_h);
+    if (m_h) m_h.destroy();
   }
 
   class Awaiter {

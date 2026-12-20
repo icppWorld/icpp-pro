@@ -24,5 +24,8 @@ def init() -> None:
         )
         sys.exit(1)
 
-    shutil.copytree(icpp_init_path, local_init_path)
+    # Not the AppleDouble files `._<name>` macOS writes on exFAT
+    shutil.copytree(
+        icpp_init_path, local_init_path, ignore=shutil.ignore_patterns("._*")
+    )
     typer.echo("Successfully created the `greet` project.")

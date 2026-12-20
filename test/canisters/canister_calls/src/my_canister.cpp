@@ -15,15 +15,28 @@ namespace {
 // Committed state, read by get_state
 uint64_t g_before{0};    // call_then_trap, before its co_await
 uint64_t g_after{0};     // call_then_trap, after its co_await (rolled back)
-uint64_t g_destroyed{0}; // FrameGuards destroyed: the frames' locals
+uint64_t g_destroyed{0}; // Frame- and ParamGuards destroyed: see below
 bool g_released{false};  // hold() returns once release() was called
 bool g_held_done{false}; // the held call of start_held_call returned
 uint64_t g_task_ran{0};  // bump_task ran
 
 // Counts the frames whose locals are destroyed: by the cleanup, or in the Mock
-// IC by the trap's exception (see icpp_destroy).
+// IC by the trap's exception.
 struct FrameGuard {
   ~FrameGuard() { ++g_destroyed; }
+};
+
+// Counts the frames whose parameters are destroyed: by the cleanup, or in the
+// Mock IC when the trap is rethrown. A coroutine moves its by-value parameters
+// into its frame: only the frame's copy counts.
+struct ParamGuard {
+  bool owner{true};
+  ParamGuard() = default;
+  ParamGuard(ParamGuard &&other) noexcept { other.owner = false; }
+  ParamGuard &operator=(ParamGuard &&) = delete;
+  ~ParamGuard() {
+    if (owner) ++g_destroyed;
+  }
 };
 
 CandidTypePrincipal principal_arg(IC_API &ic_api, CandidArgs &args,
@@ -245,8 +258,8 @@ IC_Async call_trap_async() {
 void call_trap() { call_trap_async(); }
 
 // The code after the co_await traps: what it did is rolled back, and its
-// locals are destroyed. '(callee)' -> trap
-IC_Async call_then_trap_async() {
+// locals and parameters are destroyed. '(callee)' -> trap
+IC_Async call_then_trap_async(ParamGuard) {
   IC_API ic_api(CanisterUpdate{"call_then_trap"}, false);
   std::string callee_text;
   CandidArgs args;
@@ -261,7 +274,7 @@ IC_Async call_then_trap_async() {
   ++g_after; // rolled back by the trap
   IC_API::trap("call_then_trap: trapped on purpose after the co_await");
 }
-void call_then_trap() { call_then_trap_async(); }
+void call_then_trap() { call_then_trap_async(ParamGuard{}); }
 
 // Two coroutines in one call: the first traps after its co_await, while the
 // second still waits for its response. The second then replies, or ends
@@ -419,8 +432,8 @@ IC_Task<> bump_task() {
 }
 
 // Traps after its co_await: its locals are destroyed, and the cleanup destroys
-// the chain (in the Mock IC, all but this frame: see icpp_destroy)
-IC_Task<> trap_task(CandidTypePrincipal callee) {
+// the chain, with this frame's parameters
+IC_Task<> trap_task(CandidTypePrincipal callee, ParamGuard) {
   FrameGuard guard;
   IC_CallResult<IC_CallReply> r =
       co_await IC_Call::bounded_wait(callee, "greet")
@@ -506,7 +519,7 @@ IC_Async task_then_trap_async() {
   FrameGuard guard;
 
   ++g_before; // committed by the co_await
-  co_await trap_task(callee);
+  co_await trap_task(callee, ParamGuard{});
 }
 void task_then_trap() { task_then_trap_async(); }
 

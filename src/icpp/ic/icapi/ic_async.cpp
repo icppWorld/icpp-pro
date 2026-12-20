@@ -182,7 +182,7 @@ extern "C" void icpp_call_callback(uintptr_t env) {
   // callback deletes the state instead.
   calls->handle.resume();
 #if !defined(__wasm__)
-  icpp_rethrow_trap(false); // the cleanup callback destroys the chain
+  icpp_rethrow_trap(calls->root); // the cleanup callback destroys the chain
 #endif
   delete calls;
   delete slot;
@@ -467,6 +467,9 @@ void icpp_unhandled_exception() {
 }
 
 #if !defined(__wasm__)
+#include <cstdio>
+#include <cstdlib>
+
 // The Mock IC: the trap of a coroutine, until icpp_rethrow_trap rethrows it.
 // Mock IC tests run on one thread, and a trap is rethrown as soon as control
 // leaves its chain, so there is at most one at a time.
@@ -480,11 +483,21 @@ void icpp_store_trap(std::coroutine_handle<> root) {
   g_trap_root = root;
 }
 
-void icpp_rethrow_trap(bool destroy_root) {
+void icpp_rethrow_trap(std::coroutine_handle<> chain) {
   if (!g_trap) return;
   std::exception_ptr trap = std::exchange(g_trap, nullptr);
   std::coroutine_handle<> root = std::exchange(g_trap_root, nullptr);
-  if (destroy_root && root) root.destroy();
+  if (!chain) {
+    if (root) root.destroy();
+  } else if (root != chain) {
+    // Another chain's trap: an IC_Async kept instead of dropped at once. Its
+    // cleanup would destroy this chain, whose new call may be in flight.
+    std::fputs("Mock IC: a trap of an IC_Async that was not dropped at once: "
+               "an exported method must drop the IC_Async right away, as in "
+               "void greet() { greet_async(); }\n",
+               stderr);
+    std::abort();
+  }
   std::rethrow_exception(trap);
 }
 
@@ -499,7 +512,7 @@ IC_Async::~IC_Async() noexcept(false) {
     g_trap = nullptr;
     return;
   }
-  icpp_rethrow_trap(true);
+  icpp_rethrow_trap(nullptr);
 }
 #endif
 

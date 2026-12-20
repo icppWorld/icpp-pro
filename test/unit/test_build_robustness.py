@@ -1005,7 +1005,7 @@ def test__icpp_init_does_not_copy_appledouble_files(
     monkeypatch.setattr(config_default, "LOCAL_INIT_PATH", tmp_path / "greet")
     commands_init.init()
     copied = sorted(
-        str(x.relative_to(tmp_path / "greet")) for x in (tmp_path / "greet").rglob("*")
+        x.relative_to(tmp_path / "greet").as_posix() for x in (tmp_path / "greet").rglob("*")
     )
     assert copied == ["icpp.toml", "src", "src/a.cpp"]
 

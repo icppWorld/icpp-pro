@@ -301,9 +301,10 @@ void icpp_unhandled_exception();
 // The Mock IC: stores the exception of a trap in a coroutine of the chain of
 // root, for icpp_rethrow_trap.
 void icpp_store_trap(std::coroutine_handle<> root);
-// The Mock IC: rethrows a stored trap. With destroy_root, it first destroys
-// the root of the trap's chain, which no cleanup callback will destroy.
-void icpp_rethrow_trap(bool destroy_root);
+// The Mock IC: rethrows a stored trap. Without a chain, it first destroys the
+// root of the trap's chain, which no cleanup callback will destroy. With one,
+// the trap must be of that chain, which its cleanup callback destroys.
+void icpp_rethrow_trap(std::coroutine_handle<> chain);
 #endif
 
 // Every coroutine of a chain - the IC_Async started from the exported method,

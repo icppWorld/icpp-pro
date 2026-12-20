@@ -24,8 +24,8 @@ branch for a full check before the merge, or for an icpp-candid change:
 ```
 
 `gh workflow run` prints the URL of the run it creates, so this watches that
-run; older `gh` releases (2.83 and before) print nothing, so check
-`gh --version` (2.103 works). The 10-second wait is needed: a run watched the
+run; it needs `gh` >= 2.87.0 (README-contributors-guide.md, "Install GitHub
+CLI"). The 10-second wait is needed: a run watched the
 moment it is created has no jobs yet, and `gh run watch` returns at once.
 `--interval 60` keeps a long watch under the GitHub API limit (the default
 polls every 3 seconds).

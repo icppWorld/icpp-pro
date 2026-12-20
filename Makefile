@@ -123,10 +123,12 @@ export ICPP_PRO_TEST_IDENTITY
 # exact check. Grepping `icp identity list` is not: its lines carry the
 # principal too, and `grep -w` treats `-` as a word boundary, so a name like
 # `icpp-pro-testing-old` would match `icpp-pro-testing`.
+# `icp identity new` prints the seed phrase on stdout, which would land in the
+# public CI logs: drop stdout and keep stderr (warnings and errors).
 .PHONY: icpp-pro-test-identity
 icpp-pro-test-identity:
 	@icp identity principal --identity "$(ICPP_PRO_TEST_IDENTITY)" >/dev/null 2>&1 || \
-	  icp identity new "$(ICPP_PRO_TEST_IDENTITY)" --storage plaintext
+	  icp identity new "$(ICPP_PRO_TEST_IDENTITY)" --storage plaintext >/dev/null
 
 # The identity to deploy to mainnet as. It must control the greet canister.
 # Read from `.icp-identity`, which is per developer and never committed. Override

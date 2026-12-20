@@ -22,8 +22,8 @@ Every release gate runs in CI. During a release the laptop runs no tests,
 only light steps such as `make check-sibling-pins` and the follow-up deploys.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
-URL it prints. Older `gh` releases (2.83 and before) print nothing there: check
-`gh --version` (2.103 works) and upgrade first. They wait 10 seconds before
+URL it prints, which needs `gh` >= 2.87.0 (README-contributors-guide.md,
+"Install GitHub CLI"). They wait 10 seconds before
 watching: a run watched the moment it is created has no jobs yet, and
 `gh run watch` returns at once. They poll once a minute (`--interval 60`): by
 default `gh run watch` polls every 3 seconds, and two watches over the fuzz run

@@ -112,7 +112,7 @@ def test__call_then_trap(network: str) -> None:
     b1, a1, d1 = nat64s(after)
     assert b1 == b0 + 1  # committed by the co_await
     assert a1 == a0  # rolled back with the trap
-    assert d1 == d0 + 1  # the frame was freed by the cleanup
+    assert d1 == d0 + 2  # the cleanup freed the frame: a local and a parameter
     assert "0 : nat32" in after
 
 
@@ -186,7 +186,7 @@ def test__task_then_trap(network: str) -> None:
     b1, a1, d1 = nat64s(after)
     assert b1 == b0 + 1  # committed by the co_await
     assert a1 == a0  # rolled back with the trap
-    assert d1 == d0 + 2  # both frames freed by the cleanup
+    assert d1 == d0 + 3  # both frames freed by the cleanup: 2 locals, 1 parameter
     assert "0 : nat32" in after
 
 

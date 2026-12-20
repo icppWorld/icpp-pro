@@ -98,3 +98,7 @@ Documentation = "https://icpp-pro.onicai.com/"
 Repository = "https://github.com/icppWorld/icpp-pro"
 Issues = "https://github.com/icppWorld/icpp-pro/issues"
 Changelog = "https://icpp-pro.onicai.com/release-notes.html#changelog"
+
+[tool.black]
+# Not the AppleDouble files `._<name>` macOS writes on exFAT: they are binary
+extend-exclude = '(^|/)\._'

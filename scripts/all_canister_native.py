@@ -52,7 +52,10 @@ def main() -> int:
         for config in configs:
             try:
                 typer.echo(f"--\nicpp build-native with config {config}")
-                run_shell_cmd("icpp build-native --to-compile all", cwd=canister_path)
+                run_shell_cmd(
+                    f"icpp build-native --config {config} --to-compile all",
+                    cwd=canister_path,
+                )
 
                 typer.echo("--\nRun mockic.exe, under the memory guard")
                 run_shell_cmd(
@@ -85,7 +88,8 @@ def main() -> int:
 
                     typer.echo(f"--\nicpp build-native with config {config}")
                     run_shell_cmd(
-                        "icpp build-native --to-compile mine-no-lib", cwd=canister_path
+                        f"icpp build-native --config {config} --to-compile mine-no-lib",
+                        cwd=canister_path,
                     )
 
                     typer.echo("--\nRun mockic.exe, under the memory guard")

@@ -37,7 +37,7 @@ import icpp
 
 # Imports the build commands in the order the icpp command does
 from icpp import __main__ as icpp_main
-from icpp import config_default
+from icpp import commands_init, config_default
 from icpp.utils import delete_build_folder, ignore_missing
 
 
@@ -990,6 +990,25 @@ def test__appledouble_files_are_not_collected(tmp_path: Path) -> None:
     # pylint: disable=protected-access
     assert [x.name for x in config_default._glob(tmp_path, "*.cpp")] == ["a.cpp"]
     assert [x.name for x in config_default._glob(tmp_path, "*.h")] == ["b.h"]
+
+
+def test__icpp_init_does_not_copy_appledouble_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A template on exFAT, where macOS writes `._<name>` next to each file
+    # and folder
+    template = tmp_path / "template"
+    (template / "src").mkdir(parents=True)
+    for name in ("icpp.toml", "._icpp.toml", "._src", "src/a.cpp", "src/._a.cpp"):
+        (template / name).write_text("", encoding="utf-8")
+    monkeypatch.setattr(config_default, "ICPP_INIT_PATH", template)
+    monkeypatch.setattr(config_default, "LOCAL_INIT_PATH", tmp_path / "greet")
+    commands_init.init()
+    copied = sorted(
+        x.relative_to(tmp_path / "greet").as_posix()
+        for x in (tmp_path / "greet").rglob("*")
+    )
+    assert copied == ["icpp.toml", "src", "src/a.cpp"]
 
 
 def test__the_default_sources_have_no_appledouble_files() -> None:

@@ -11,7 +11,11 @@ Regressions:
 - `--to-compile mine-no-lib` linked the libraries an older icpp built;
 - a native library did not get the compile flags of its [[build-library]];
 - a library was compiled with the default flags of the library before it,
-  and `__ic_candid__` with those of the last one.
+  and `__ic_candid__` with those of the last one;
+- the AppleDouble files macOS writes on exFAT (`._<name>`) were compiled, and
+  a build folder could not be deleted when macOS deleted them first.
+
+Also: the native build is optimized (-O2), and a project's -O0 overrides it.
 """
 
 # pylint: disable=missing-function-docstring, import-outside-toplevel, redefined-outer-name
@@ -34,7 +38,7 @@ import icpp
 # Imports the build commands in the order the icpp command does
 from icpp import __main__ as icpp_main
 from icpp import config_default
-from icpp.utils import delete_build_folder
+from icpp.utils import delete_build_folder, ignore_missing
 
 
 def load_icpp_toml(monkeypatch: pytest.MonkeyPatch, toml_text: str) -> ModuleType:
@@ -288,10 +292,59 @@ def test__a_build_folder_that_cannot_be_deleted_exits(
     build = tmp_path / "build"
     build.mkdir()
 
-    def fail(_path: Path) -> None:
+    def fail(_path: Path, **_kwargs: Any) -> None:
         raise PermissionError(13, "Permission denied")
 
     monkeypatch.setattr("icpp.utils.shutil.rmtree", fail)
+    with pytest.raises(SystemExit):
+        delete_build_folder(build)
+
+
+def test__a_build_folder_with_files_that_vanish_is_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On exFAT, macOS deletes `._<name>` itself with `<name>`."""
+    build = tmp_path / "build"
+    (build / "lib").mkdir(parents=True)
+    (build / "._lib").write_text("", encoding="utf-8")
+    (build / "lib" / "a.o").write_text("", encoding="utf-8")
+    (build / "lib" / "._a.o").write_text("", encoding="utf-8")
+    unlink = os.unlink
+
+    def unlink_gone(name: Any, *args: Any, **kwargs: Any) -> None:
+        unlink(name, *args, **kwargs)
+        if os.path.basename(name).startswith("._"):
+            raise FileNotFoundError(2, "No such file or directory", name)
+
+    monkeypatch.setattr(os, "unlink", unlink_gone)
+    delete_build_folder(build)
+    assert not build.exists()
+
+
+def test__ignore_missing_takes_both_callback_forms() -> None:
+    """onexc (3.12+) passes the exception, onerror (3.11) an exc_info tuple:
+    rmtree on 3.13+ never calls it for a vanished file, so test it directly."""
+    gone = FileNotFoundError(2, "No such file or directory")
+    denied = PermissionError(13, "Permission denied")
+    ignore_missing(os.unlink, "._a.o", gone)
+    ignore_missing(os.unlink, "._a.o", (type(gone), gone, None))
+    with pytest.raises(PermissionError):
+        ignore_missing(os.unlink, "a.o", denied)
+    with pytest.raises(PermissionError):
+        ignore_missing(os.unlink, "a.o", (type(denied), denied, None))
+
+
+def test__a_build_folder_that_fails_otherwise_exits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    build = tmp_path / "build"
+    build.mkdir()
+    (build / "a.o").write_text("", encoding="utf-8")
+
+    def unlink_denied(name: Any, *_args: Any, **_kwargs: Any) -> None:
+        raise PermissionError(13, "Permission denied", name)
+
+    monkeypatch.setattr(os, "unlink", unlink_denied)
     with pytest.raises(SystemExit):
         delete_build_folder(build)
 
@@ -848,3 +901,119 @@ def test__wasm_flags_outside_build_wasm_exits(
     with pytest.raises(SystemExit):
         load_icpp_toml(monkeypatch, toml_text)
     assert f"'wasm_flags' is not read in {where}" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# The native build is optimized, and a project can turn that off
+
+
+def test__the_native_defaults_optimize_and_keep_debugging() -> None:
+    for flags in (config_default.NATIVE_CFLAGS, config_default.NATIVE_CPPFLAGS):
+        words = shlex.split(flags)
+        assert "-O2" in words
+        assert "-g" in words
+        # assert() keeps working
+        assert not any("NDEBUG" in word for word in words)
+
+
+NATIVE_O0 = '\n[build-native]\ncpp_compile_flags = ["-O0"]\nc_compile_flags = ["-O0"]\n'
+
+
+def test__a_project_o0_comes_after_the_native_default_o2(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from icpp import commands_build_native
+
+    (project / "src" / "my_canister.cpp").write_text("", encoding="utf-8")
+    (project / "src" / "helper.c").write_text("", encoding="utf-8")
+    load_icpp_toml(monkeypatch, WASM_TABLE + 'c_paths = ["src/*.c"]\n' + NATIVE_O0)
+
+    commands: list[str] = []
+
+    def run(cmd: str, **_kwargs: Any) -> str:
+        if "*.o" in cmd:
+            raise LinkStarted
+        commands.append(cmd)
+        return ""
+
+    monkeypatch.setattr(commands_build_native, "build_library_native", built_nothing)
+    monkeypatch.setattr(commands_build_native, "run_shell_cmd", run)
+    monkeypatch.setattr(
+        commands_build_native,
+        "run_in_parallel",
+        lambda fn, files: [fn(file) for file in files],
+    )
+    with pytest.raises(LinkStarted):
+        inspect.unwrap(commands_build_native.build_native)()
+
+    # The C++ file and the C file
+    assert len(commands) == 2
+    for cmd in commands:
+        words = shlex.split(cmd)
+        assert words.index("-O2") < len(words) - 1 - words[::-1].index("-O0")
+
+
+def built_nothing(*_a: Any, **_k: Any) -> None:
+    """Stands in for a library builder that has nothing to do."""
+
+
+def test__a_native_library_o0_comes_after_the_native_default_o2(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from icpp.commands_build_library_native import build_library_native
+
+    (project / "src" / "hello.cpp").write_text("", encoding="utf-8")
+    (project / "src" / "hello.c").write_text("", encoding="utf-8")
+    toml_text = WASM_TABLE + (
+        '\n[[build-library]]\nlib_name = "libhello"\ncpp_paths = ["src/hello.cpp"]\n'
+        'c_paths = ["src/hello.c"]\n'
+        '\n[[build-library-native]]\nlib_name = "libhello"\n'
+        'cpp_compile_flags = ["-O0"]\nc_compile_flags = ["-O0"]\n'
+    )
+    load_icpp_toml(monkeypatch, toml_text)
+    commands = stub_compiles(monkeypatch, "commands_build_library_native")
+    inspect.unwrap(build_library_native)(lib_name="libhello")
+    # The C++ file and the C file
+    assert len(commands) == 2
+    for command in commands:
+        words = shlex.split(command)
+        assert words.index("-O2") < words.index("-O0")
+
+
+# ---------------------------------------------------------------------------
+# The AppleDouble files macOS writes on exFAT (`._<name>`) are not compiled
+
+
+def test__appledouble_files_are_not_collected(tmp_path: Path) -> None:
+    for name in ("a.cpp", "._a.cpp", "b.h", "._b.h"):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    # pylint: disable=protected-access
+    assert [x.name for x in config_default._glob(tmp_path, "*.cpp")] == ["a.cpp"]
+    assert [x.name for x in config_default._glob(tmp_path, "*.h")] == ["b.h"]
+
+
+def test__the_default_sources_have_no_appledouble_files() -> None:
+    for files in (
+        config_default.IC_C_FILES_LIST,
+        config_default.IC_CPP_FILES_LIST,
+        config_default.IC_HEADER_FILES_LIST,
+        config_default.MOCKIC_C_FILES_LIST,
+        config_default.MOCKIC_CPP_FILES_LIST,
+        config_default.MOCKIC_HEADER_FILES_LIST,
+    ):
+        assert not [x for x in files if Path(x).name.startswith("._")]
+
+
+# The second pattern matches dot files: glob() leaves them out of the first
+@pytest.mark.parametrize("pattern", ["src/*.cpp", "src/.*.cpp"])
+def test__appledouble_files_of_a_project_are_not_compiled(
+    project: Path, monkeypatch: pytest.MonkeyPatch, pattern: str
+) -> None:
+    (project / "src" / "my_canister.cpp").write_text("", encoding="utf-8")
+    (project / "src" / "._my_canister.cpp").write_bytes(b"\x00\x05\x16\x07")
+    (project / "src" / ".hidden.cpp").write_text("", encoding="utf-8")
+    toml_text = WASM_TABLE.replace('["src/*.cpp"]', f'["src/*.cpp", "{pattern}"]')
+    icpp_toml = load_icpp_toml(monkeypatch, toml_text)
+    names = sorted(Path(x).name for x in icpp_toml.build_wasm["cpp_files_list"])
+    expected = ["my_canister.cpp"] + ([".hidden.cpp"] if "/.*" in pattern else [])
+    assert names == sorted(expected)

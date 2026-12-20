@@ -8,6 +8,7 @@ import platform
 from pathlib import Path
 import getpass
 import shlex
+from typing import List
 import icpp_candid  # pylint: disable = unused-import
 from icpp import (
     __version_wasi_sdk__,
@@ -77,6 +78,19 @@ ICPP_CANDID_DIR = str(ICPP_CANDID_PATH)
 #
 ICPP_TOML_PATH = Path("icpp.toml")
 
+
+def is_appledouble(path: Path) -> bool:
+    """True for a `._<name>` file, the AppleDouble companion that macOS writes
+    next to each file on a volume without extended attributes (exFAT, FAT,
+    network shares). It is metadata, not source: compiling it fails."""
+    return path.name.startswith("._")
+
+
+def _glob(root: Path, pattern: str) -> List[Path]:
+    """The files under root that match pattern, without AppleDouble files."""
+    return [x for x in root.glob(pattern) if not is_appledouble(x)]
+
+
 ########################################################################
 # The greet canister created by `icpp init`
 #
@@ -88,34 +102,34 @@ LOCAL_INIT_PATH = Path("./greet")
 #
 IC_C_FILES_LIST = [
     str(x)
-    for x in list(ICPP_PATH.glob("ic/ic0/*.c"))
-    + list(ICPP_PATH.glob("ic/wasi_sdk_traps/*.c"))
-    + list(ICPP_PATH.glob("ic/canister/*.c"))
-    + list(ICPP_PATH.glob("ic/icapi/*.c"))
-    + list(ICPP_CANDID_PATH.glob("candid/*.c"))
+    for x in _glob(ICPP_PATH, "ic/ic0/*.c")
+    + _glob(ICPP_PATH, "ic/wasi_sdk_traps/*.c")
+    + _glob(ICPP_PATH, "ic/canister/*.c")
+    + _glob(ICPP_PATH, "ic/icapi/*.c")
+    + _glob(ICPP_CANDID_PATH, "candid/*.c")
 ]
 IC_CPP_FILES_LIST = [
     str(x)
-    for x in list(ICPP_PATH.glob("ic/ic0/*.cpp"))
-    + list(ICPP_PATH.glob("ic/canister/*.cpp"))
-    + list(ICPP_PATH.glob("ic/icapi/*.cpp"))
-    + list(ICPP_PATH.glob("ic/pro/*.cpp"))
-    + list(ICPP_CANDID_PATH.glob("candid/*.cpp"))
-    + list(ICPP_CANDID_PATH.glob("hooks/*.cpp"))
-    + list(ICPP_CANDID_PATH.glob("vendors/hash-library/*.cpp"))
+    for x in _glob(ICPP_PATH, "ic/ic0/*.cpp")
+    + _glob(ICPP_PATH, "ic/canister/*.cpp")
+    + _glob(ICPP_PATH, "ic/icapi/*.cpp")
+    + _glob(ICPP_PATH, "ic/pro/*.cpp")
+    + _glob(ICPP_CANDID_PATH, "candid/*.cpp")
+    + _glob(ICPP_CANDID_PATH, "hooks/*.cpp")
+    + _glob(ICPP_CANDID_PATH, "vendors/hash-library/*.cpp")
 ]
 IC_HEADER_FILES_LIST = [
     str(x)
-    for x in list(ICPP_PATH.glob("ic/ic0/*.h"))
-    + list(ICPP_PATH.glob("ic/wasi_sdk_traps/*.h"))
-    + list(ICPP_PATH.glob("ic/canister/*.h"))
-    + list(ICPP_PATH.glob("ic/icapi/*.h"))
-    + list(ICPP_PATH.glob("ic/pro/*.h"))
-    + list(ICPP_CANDID_PATH.glob("candid/*.h"))
-    + list(ICPP_CANDID_PATH.glob("hooks/*.h"))
-    + list(ICPP_CANDID_PATH.glob("vendors/hash-library/*.h"))
-    + list(ICPP_CANDID_PATH.glob("vendors/cppcodec/*.hpp"))
-    + list(ICPP_CANDID_PATH.glob("vendors/cppcodec/*/*.hpp"))
+    for x in _glob(ICPP_PATH, "ic/ic0/*.h")
+    + _glob(ICPP_PATH, "ic/wasi_sdk_traps/*.h")
+    + _glob(ICPP_PATH, "ic/canister/*.h")
+    + _glob(ICPP_PATH, "ic/icapi/*.h")
+    + _glob(ICPP_PATH, "ic/pro/*.h")
+    + _glob(ICPP_CANDID_PATH, "candid/*.h")
+    + _glob(ICPP_CANDID_PATH, "hooks/*.h")
+    + _glob(ICPP_CANDID_PATH, "vendors/hash-library/*.h")
+    + _glob(ICPP_CANDID_PATH, "vendors/cppcodec/*.hpp")
+    + _glob(ICPP_CANDID_PATH, "vendors/cppcodec/*/*.hpp")
 ]
 
 IC_C_FILES = " ".join(map(shlex.quote, IC_C_FILES_LIST)) + " "
@@ -191,33 +205,33 @@ LLVM_OBJCOPY = WASI_SDK_COMPILER_ROOT / "bin/llvm-objcopy"
 #
 MOCKIC_C_FILES_LIST = [
     str(x)
-    for x in list(ICPP_PATH.glob("ic/ic0mock/*.c"))
-    + list(ICPP_PATH.glob("ic/canister/*.c"))
-    + list(ICPP_PATH.glob("ic/icapi/*.c"))
-    + list(ICPP_CANDID_PATH.glob("candid/*.c"))
+    for x in _glob(ICPP_PATH, "ic/ic0mock/*.c")
+    + _glob(ICPP_PATH, "ic/canister/*.c")
+    + _glob(ICPP_PATH, "ic/icapi/*.c")
+    + _glob(ICPP_CANDID_PATH, "candid/*.c")
 ]
 
 MOCKIC_CPP_FILES_LIST = [
     str(x)
-    for x in list(ICPP_PATH.glob("ic/ic0mock/*.cpp"))
-    + list(ICPP_PATH.glob("ic/canister/*.cpp"))
-    + list(ICPP_PATH.glob("ic/icapi/*.cpp"))
-    + list(ICPP_PATH.glob("ic/pro/*.cpp"))
-    + list(ICPP_CANDID_PATH.glob("candid/*.cpp"))
-    + list(ICPP_CANDID_PATH.glob("hooks/*.cpp"))
-    + list(ICPP_CANDID_PATH.glob("vendors/hash-library/*.cpp"))
+    for x in _glob(ICPP_PATH, "ic/ic0mock/*.cpp")
+    + _glob(ICPP_PATH, "ic/canister/*.cpp")
+    + _glob(ICPP_PATH, "ic/icapi/*.cpp")
+    + _glob(ICPP_PATH, "ic/pro/*.cpp")
+    + _glob(ICPP_CANDID_PATH, "candid/*.cpp")
+    + _glob(ICPP_CANDID_PATH, "hooks/*.cpp")
+    + _glob(ICPP_CANDID_PATH, "vendors/hash-library/*.cpp")
 ]
 MOCKIC_HEADER_FILES_LIST = [
     str(x)
-    for x in list(ICPP_PATH.glob("ic/ic0mock/*.h"))
-    + list(ICPP_PATH.glob("ic/canister/*.h"))
-    + list(ICPP_PATH.glob("ic/icapi/*.h"))
-    + list(ICPP_PATH.glob("ic/pro/*.h"))
-    + list(ICPP_CANDID_PATH.glob("candid/*.h"))
-    + list(ICPP_CANDID_PATH.glob("hooks/*.h"))
-    + list(ICPP_CANDID_PATH.glob("vendors/hash-library/*.h"))
-    + list(ICPP_CANDID_PATH.glob("vendors/cppcodec/*.hpp"))
-    + list(ICPP_CANDID_PATH.glob("vendors/cppcodec/*/*.hpp"))
+    for x in _glob(ICPP_PATH, "ic/ic0mock/*.h")
+    + _glob(ICPP_PATH, "ic/canister/*.h")
+    + _glob(ICPP_PATH, "ic/icapi/*.h")
+    + _glob(ICPP_PATH, "ic/pro/*.h")
+    + _glob(ICPP_CANDID_PATH, "candid/*.h")
+    + _glob(ICPP_CANDID_PATH, "hooks/*.h")
+    + _glob(ICPP_CANDID_PATH, "vendors/hash-library/*.h")
+    + _glob(ICPP_CANDID_PATH, "vendors/cppcodec/*.hpp")
+    + _glob(ICPP_CANDID_PATH, "vendors/cppcodec/*/*.hpp")
 ]
 
 MOCKIC_C_FILES = " ".join(map(shlex.quote, MOCKIC_C_FILES_LIST)) + " "
@@ -232,7 +246,14 @@ NATIVE_AR = "ar"
 NATIVE_C_REQUIRED_FLAGS = _include_flags("ic0mock")
 NATIVE_CPP_REQUIRED_FLAGS = NATIVE_C_REQUIRED_FLAGS + " -std=c++20 "
 
-NATIVE_CFLAGS = " -g -D ICPP_VERBOSE=0 "
+# -O2: an unoptimized native build runs many times slower, eg. a test suite of
+# hours instead of minutes. -g keeps the debug info and NDEBUG stays undefined,
+# so assert() still works. To step through code in a debugger, where -O2 shows
+# variables as <optimized out>, build without optimization: a project's own
+# compile flags come after these, so -O0 in c_compile_flags and
+# cpp_compile_flags of [build-native], and of each [[build-library-native]],
+# restores the unoptimized build of icpp-pro 7.3.0 and before
+NATIVE_CFLAGS = " -O2 -g -D ICPP_VERBOSE=0 "
 NATIVE_CPPFLAGS = NATIVE_CFLAGS
 NATIVE_LDFLAGS = " "
 

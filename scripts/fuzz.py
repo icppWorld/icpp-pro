@@ -59,10 +59,12 @@ def compiler() -> str:
 
 def candid_sources() -> tuple[list[str], list[str]]:
     """icpp-candid's sources, and the include flags, for a host program"""
+    # Not the AppleDouble files `._<name>` macOS writes on exFAT
     sources = sorted(
-        [str(p) for p in (CANDID_PATH / "candid").glob("*.cpp")]
-        + [str(p) for p in (CANDID_PATH / "hooks").glob("*.cpp")]
-        + [str(p) for p in (CANDID_PATH / "vendors/hash-library").glob("*.cpp")]
+        str(p)
+        for folder in ("candid", "hooks", "vendors/hash-library")
+        for p in (CANDID_PATH / folder).glob("*.cpp")
+        if not p.name.startswith("._")
     )
     includes = [
         f"-I{p}"
@@ -96,6 +98,8 @@ def seeds() -> int:
     """Write the seeds of each target into build-fuzz/seeds/<target>/"""
     blobs = []
     for f in sorted(SUITE_PATH.glob("**/*.test.did")):
+        if f.name.startswith("._"):  # AppleDouble files macOS writes on exFAT
+            continue
         for a in parse(f.read_text(encoding="utf-8")).asserts:
             for side in (a.left, a.right):
                 if side is not None and side[0] == "blob":

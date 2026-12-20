@@ -268,7 +268,11 @@ def read_build_table_common(d: Dict[Any, Any], d_in: Dict[Any, Any]) -> None:
         paths: Set[Path] = set()  # Using a set to store unique paths
         for pattern in patterns:
             absolute_pattern = icpp_toml_path.parent.resolve() / pattern
-            paths.update(map(Path, glob.glob(str(absolute_pattern))))
+            paths.update(
+                path
+                for path in map(Path, glob.glob(str(absolute_pattern)))
+                if not config_default.is_appledouble(path)
+            )
         return list(paths)
 
     d["cpp_paths"] = expand_paths(d_in.get("cpp_paths", []))

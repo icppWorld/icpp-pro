@@ -435,8 +435,10 @@ int main() {
   }
   mockIC.set_auto_drain(true);
 
-  // The code after a co_await traps: the cleanup frees the frame, and the
-  // call is no longer in flight. (The Mock IC does not roll back g_after.)
+  // The code after a co_await traps: its locals are destroyed (on the IC, the
+  // cleanup frees the frame; in the Mock IC, the trap's exception destroys
+  // them, see icpp_destroy), and the call is no longer in flight. (The Mock IC
+  // does not roll back g_after.)
   mockIC.run_trap_test("call_then_trap self", call_then_trap, P_SELF,
                        silent_on_trap, my_principal);
   // (before, after, destroyed, calls_in_flight, held_done)
@@ -458,14 +460,17 @@ int main() {
                   EMPTY, "4449444c0001780000000000000000", silent_on_trap,
                   my_principal);
   {
-    // A trap in a task, after its co_await: the cleanup frees the task's
-    // frame and the root's. (The Mock IC does not roll back g_after.)
+    // A trap in a task, after its co_await: the locals of the task and of the
+    // root are destroyed. The root is suspended at its co_await, so also in
+    // the Mock IC the cleanup's destroy() frees it. (The Mock IC does not roll
+    // back g_after.)
     State before = read_state(mockIC, my_principal);
     mockIC.run_trap_test("task_then_trap self", task_then_trap, P_SELF,
                          silent_on_trap, my_principal);
     State after = read_state(mockIC, my_principal);
-    check(after.destroyed == before.destroyed + 2 && after.in_flight == 0,
-          "task_then_trap: both frames freed, no call in flight");
+    check(
+        after.destroyed == before.destroyed + 2 && after.in_flight == 0,
+        "task_then_trap: the locals of both frames destroyed, no call in flight");
   }
 
   // Several calls at once: IC_CallAll
@@ -497,8 +502,9 @@ int main() {
                          calls_args({self, self}, {"greet", "reject_me"}),
                          silent_on_trap, my_principal);
     State after = read_state(mockIC, my_principal);
-    check(after.destroyed == before.destroyed + 1 && after.in_flight == 0,
-          "call_all_then_trap: the frame freed, no call in flight");
+    check(
+        after.destroyed == before.destroyed + 1 && after.in_flight == 0,
+        "call_all_then_trap: the frame's locals destroyed, no call in flight");
   }
 
   // Composite queries: queries that call queries
@@ -563,8 +569,9 @@ int main() {
     mockIC.run_trap_test("cq_then_trap self", cq_then_trap, P_SELF,
                          silent_on_trap, my_principal);
     State after = read_state(mockIC, my_principal);
-    check(after.destroyed == before.destroyed + 1 && after.in_flight == 0,
-          "cq_then_trap: the frame freed, never counted in flight");
+    check(
+        after.destroyed == before.destroyed + 1 && after.in_flight == 0,
+        "cq_then_trap: the frame's locals destroyed, never counted in flight");
   }
 
   // The same logic as an update and as a composite query; a composite query

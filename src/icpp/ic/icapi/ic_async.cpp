@@ -461,12 +461,9 @@ __attribute__((weak)) void icpp_default_pre_upgrade() {
 // ---------------------------------------------------------------------------
 // IC_Async, IC_CallResult, IC_CallReply, IC_CallError
 
+// On the IC only: the Mock IC stores the trap instead, see icpp_store_trap
 void icpp_unhandled_exception() {
-#if defined(__cpp_exceptions) && !defined(__wasm__)
-  throw; // The Mock IC: a trap is a C++ exception
-#else
   IC_API::trap("IC_Async / IC_Task: unhandled exception");
-#endif
 }
 
 #if !defined(__wasm__)
@@ -492,7 +489,9 @@ void icpp_rethrow_trap(bool destroy_root) {
 }
 
 // The trap happened in the exported method's own message: no call of the
-// chain is in flight, so no cleanup callback will destroy it.
+// chain is in flight, so no cleanup callback will destroy it. The exported
+// method drops the IC_Async right after the coroutine returned to it, so a
+// stored trap is this chain's.
 IC_Async::~IC_Async() noexcept(false) {
   if (std::uncaught_exceptions() > 0) {
     // Already unwinding from another exception: that one goes on

@@ -1,6 +1,6 @@
 ---
 name: icpp-pro-verify-siblings
-description: Verify the sibling repos (icpp-docs, icpp-demos, and later llama_cpp_canister and email-canister) against an icpp-pro change, through the siblings-verify CI workflow - never as a whole on the laptop
+description: Verify icpp-docs and icpp-demos against an icpp-pro change, through the siblings-verify CI workflow - never as a whole on the laptop. llama_cpp_canister and email-canister test an icpp-pro release in their own repos
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -20,7 +20,7 @@ Contributing). A dispatch always runs every leg: run it by hand on an icpp-pro
 branch for a full check before the merge, or for an icpp-candid change:
 
 ```bash
-id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2); sleep 10; gh run watch --interval 60 -R icppWorld/icpp-pro $id
+(set -o pipefail; id=$(gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref <branch> | grep -o 'runs/[0-9]*' | cut -d/ -f2) && [ -n "$id" ] || { echo 'no run ID from gh workflow run' >&2; exit 1; }; sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro $id)
 ```
 
 `gh workflow run` prints the URL of the run it creates, so this watches that

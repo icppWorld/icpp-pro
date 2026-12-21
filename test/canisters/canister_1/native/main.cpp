@@ -2195,10 +2195,26 @@ int main() {
   mockIC.run_test("roundtrip_no_arguments (hex, appends and replies)",
                   native_appends_and_replies, "4449444c0000", "4449444c0000",
                   silent_on_trap, my_principal);
-  // An empty expected reply checks nothing in hex, also not that it was sent
-  mockIC.run_test("roundtrip_no_arguments (hex, no reply, not checked)",
-                  native_appends_no_reply, "4449444c0000", "", silent_on_trap,
-                  my_principal);
+  // An empty expected reply checks nothing in hex, also not that it was sent.
+  // candid_out gets only a reply that was sent
+  std::string hex_reply;
+  mockIC.run_test("roundtrip_no_arguments (hex, reply in candid_out)",
+                  native_appends_and_replies, "4449444c0000", "",
+                  silent_on_trap, my_principal, &hex_reply);
+  if (hex_reply != "4449444c0000") {
+    std::cout << "ERROR: run_test gave the reply: " << hex_reply << "\n";
+    return 1;
+  }
+  for (auto method : {native_appends_no_reply, native_rejects}) {
+    hex_reply = "stale";
+    mockIC.run_test("roundtrip_no_arguments (hex, no reply, not checked)",
+                    method, "4449444c0000", "", silent_on_trap, my_principal,
+                    &hex_reply);
+    if (!hex_reply.empty()) {
+      std::cout << "ERROR: run_test left candid_out at: " << hex_reply << "\n";
+      return 1;
+    }
+  }
   // A part of the reply, with other white space than didc prints
   std::string reply;
   mockIC.run_test_text(

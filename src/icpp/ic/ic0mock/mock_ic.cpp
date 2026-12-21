@@ -58,9 +58,7 @@ int MockIC::run_test(const std::string &test_name, void (*api_callback)(),
   return run_test_checked(
       test_name, api_callback, candid_in, silent_on_trap, caller, [&]() {
         return candid_out_expected.empty() ||
-               (reply_sent() &&
-                CandidAssert::assert_candid(m_contexts[m_root_context].reply,
-                                            candid_out_expected, true) == 0);
+               (reply_sent() && assert_candid_out(candid_out_expected) == 0);
       });
 }
 
@@ -119,7 +117,10 @@ int MockIC::run_test(const std::string &test_name, void (*api_callback)(),
   int result = run_test(test_name, api_callback, candid_in, candid_out_expected,
                         silent_on_trap, caller);
   if (candid_out) {
-    *candid_out = m_B_out.as_hex_string();
+    // Only a reply that was sent, not data the call appended and kept
+    const CallContext &root = m_contexts[m_root_context];
+    *candid_out =
+        root.done && !root.rejected ? m_B_out.as_hex_string() : std::string{};
   }
 
   return result;

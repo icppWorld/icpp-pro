@@ -225,6 +225,8 @@ public:
                const bool silent_on_trap = false,
                const std::string &caller = "");
 
+  // The same. *candid_out gets the reply in hex, or is empty when the call did
+  // not reply.
   int run_test(const std::string &test_name, void (*api_callback)(),
                const std::string &candid_in,
                const std::string &candid_out_expected,

@@ -1,6 +1,6 @@
 ---
 name: icpp-pro-verify-siblings
-description: Verify icpp-docs and icpp-demos against an icpp-pro change, through the siblings-verify CI workflow - never as a whole on the laptop. llama_cpp_canister and email-canister test an icpp-pro release in their own repos
+description: Verify icpp-docs and icpp-demos against an icpp-pro change, through the siblings-verify CI workflow - never as a whole on one machine. llama_cpp_canister and email-canister test an icpp-pro release in their own repos
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -45,10 +45,9 @@ Each sibling is tested at its branch of the same name, else `main`; a dispatch
 can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or
 `-f icpp-candid-ref=`.
 
-Never run `make siblings-verify-api` or `siblings-verify-full` on the laptop:
+Do not run `make siblings-verify-api` or `siblings-verify-full` locally:
 together the legs start dozens of clang processes and a local network per demo
-canister, more than a laptop's memory holds. When a CI log does not explain
-a failure, ask the maintainer before any local run; with their yes,
+canister, too heavy for one machine. When a CI log does not explain a failure,
 reproduce one leg at a time at low parallelism.
 
 The demos leg uploads its log on every run as the artifact

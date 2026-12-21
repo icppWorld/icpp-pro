@@ -2,7 +2,7 @@ name: release
 
 # Tag-triggered build + publish to PyPI via trusted publishing (OIDC).
 # There is no API token and no .pypirc: icpp-pro is only ever published from
-# this workflow, never from a laptop.
+# this workflow, never by hand.
 #
 # Maintainer prerequisites (one-time):
 # - PyPI project `icpp-pro` with a trusted publisher for this repo,

@@ -32,10 +32,10 @@ make install-icp
 
 | Command                                 | Purpose                                                                           |
 |-----------------------------------------|-----------------------------------------------------------------------------------|
-| `make all-tests`                        | Run everything (CI only, never on the laptop, see Testing)                        |
+| `make all-tests`                        | Run everything (CI runs it on every push that changes code, see Testing)          |
 | `make all-static`                       | All static checks (cpp-format, cpp-lint, python-format, python-lint, python-type) |
-| `make all-canister-native`              | Build all canisters as native executables (CI only, see Testing)                  |
-| `make all-canister-deploy-local-pytest` | Deploy canisters to a local icp network, run pytest (CI only, see Testing)        |
+| `make all-canister-native`              | Build all canisters as native executables                                         |
+| `make all-canister-deploy-local-pytest` | Deploy canisters to a local icp network, run pytest (one: `CANISTERS=<name>`)     |
 | `make python-format`                    | Format Python with black                                                          |
 | `make python-lint`                      | Lint Python with pylint                                                           |
 | `make python-type`                      | Type check Python with mypy (strict mode)                                         |
@@ -44,12 +44,6 @@ make install-icp
 | `make pypi-build`                       | Build distribution packages                                                       |
 
 ### Running a Single Canister Test
-
-Every compile (native or wasm, even of one canister) and every test run happens
-in CI: the maintainer's laptop is old and easily overloaded. Locally, run only
-edits, `git`/`gh` and checks that take seconds (format, lint, types:
-`make all-static`). The commands below are what CI runs for one canister; run
-them locally only to debug, and only with the maintainer's yes.
 
 ```bash
 # Native build (for debugging) - from a canister directory. Once, from the
@@ -94,8 +88,7 @@ pytest --network=local
 - `src/icpp/canisters/greet/` - Template canister (used by `icpp init`)
 - `test/canisters/` - Integration test canisters (canister_1, canister_flags, canister_http, etc.).
   `canister_upgrade` is upgraded in place by `make all-tests` and by the upgrade test
-  (CI's `upgrade` job; `make upgrade-test-canister-upgrade` debugs it locally, with
-  the maintainer's yes),
+  (CI's `upgrade` job; `make upgrade-test-canister-upgrade` debugs it locally),
   guarding IC_API in `canister_pre_upgrade` / `canister_post_upgrade`
 - `scripts/` - CI orchestration (all_canister_native.py, all_canister_deploy_local_pytest.py)
 - `icpp-candid/` - Nested dependency repo (C++ Candid library, separate PyPI package)
@@ -142,10 +135,9 @@ Tests run in two modes:
    one exception
 2. **Deployed:** Build WASM, deploy to a local icp network, run pytest with `--network=local`
 
-Both modes run in CI, not on the laptop: no compile and no test run there, not even
-of one canister, unless the maintainer says yes to a local run to debug. CI runs
-`make all-tests` (on Python 3.14 for each OS; on Intel macOS it deploys only greet) on
-every push to a PR that changes code.
+Test the canisters a change touches in both modes before each push. CI runs the full
+suite, `make all-tests` (on Python 3.14 for each OS; on Intel macOS it deploys only
+greet), on every push to a PR that changes code.
 
 `make all-tests` and `make smoke-tests` build the icpp-candid library once per set of
 compile flags and reuse it in every other canister, through a fresh
@@ -170,7 +162,8 @@ Makefile.
 Version is single-sourced in `src/icpp/version.py`. The bump is a manual edit,
 done in lockstep with the nested icpp-candid repo (same version number, always)
 per README-release-guide.md. `make check-sibling-pins` verifies the version and
-linter pins across icpp-pro, icpp-candid, icpp-demos, and llama_cpp_canister.
+linter pins across icpp-pro, icpp-candid, icpp-demos, and llama_cpp_canister
+(the last two as they are on `origin/main`).
 
 ## Feature Development Process
 
@@ -179,9 +172,8 @@ implementing, testing, and releasing features — including the
 backward-compatibility rule (additive only; canisters built with the previous
 release must upgrade as-is, enforced by the `upgrade` job of `cicd-ubuntu.yml`
 on every icpp-pro push that changes code) and the sibling verification
-(`siblings-verify.yml`). Both run in CI; debug a red upgrade leg from its CI
-log, and only with the maintainer's yes run its failing Makefile targets on the
-laptop, one at a time.
+(`siblings-verify.yml`). Both run in CI; to debug a red upgrade leg locally,
+run its failing Makefile targets one at a time.
 Reviews are defined once, in README.md's Contributing section; releases in
 README-release-guide.md.
 The skills `icpp-pro-new-feature`, `icpp-pro-verify-siblings`, and

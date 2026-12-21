@@ -12,7 +12,6 @@ Also: --jobs / ICPP_JOBS caps how many files compile at the same time.
 import concurrent.futures
 import subprocess
 import threading
-import time
 from typing import Optional
 
 import pytest
@@ -55,13 +54,15 @@ def test__runs_at_most_jobs_calls_at_the_same_time() -> None:
     running = 0
     peak = 0
     lock = threading.Lock()
+    # Each call waits for a second one: jobs=2 does run two at the same time
+    pair = threading.Barrier(2, timeout=30)
 
     def compile_file(_file: str) -> None:
         nonlocal running, peak
         with lock:
             running += 1
             peak = max(peak, running)
-        time.sleep(0.01)
+        pair.wait()
         with lock:
             running -= 1
 

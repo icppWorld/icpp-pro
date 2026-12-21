@@ -1,10 +1,10 @@
 name: siblings-verify
 
-# The sibling repos against this icpp-pro and icpp-candid, in CI: never on a
-# laptop, where the legs together start dozens of clang processes and a local
-# network per demo canister (it crashed one twice, 2026-11-28). Each leg runs
-# on its own runner, in parallel and at full parallelism, so the gate takes as
-# long as its slowest leg.
+# The sibling repos against this icpp-pro and icpp-candid, in CI: the legs
+# together start dozens of clang processes and a local network per demo
+# canister, too heavy for one machine. Each leg runs on its own runner, in
+# parallel and at full parallelism, so the gate takes as long as its slowest
+# leg.
 #
 # Each sibling is tested at its branch or tag of the same name when one exists,
 # else main, like icpp-candid: a change that spans repos is tested as a whole.

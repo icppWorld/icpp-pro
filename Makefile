@@ -180,7 +180,6 @@ SIBLING_ICPP_DEMOS ?= ../icpp-demos
 SIBLING_ICPP_DOCS ?= ../icpp-docs
 SIBLING_LLAMA_CPP_CANISTER ?= ../llama_cpp_canister
 
-# Verifies version & linter pins are in sync across all the repos.
 # Fuzzes icpp-candid's decoder & encoder with libFuzzer, under ASan & UBSan (scripts/fuzz.py).
 # fuzz-replay runs every seed & regression once (CI); fuzz runs each target for
 # FUZZ_SECONDS. On a Mac, libFuzzer needs `brew install llvm`.
@@ -192,6 +191,8 @@ fuzz-replay:
 fuzz:
 	@python -m scripts.fuzz run --seconds $(FUZZ_SECONDS)
 
+# Verifies version & linter pins are in sync across all the repos. Fetches the
+# sibling clones and reads their origin/main.
 .PHONY: check-sibling-pins
 check-sibling-pins:
 	@python -m scripts.check_sibling_pins
@@ -205,9 +206,9 @@ check-decoder-reads:
 # Backward-compatibility gate: a canister built & deployed with the released
 # icpp-pro must upgrade in place to a build from this dev tree, state intact.
 # CI runs the targets below, all but upgrade-test-llama, in the legs of
-# cicd-ubuntu's `upgrade` job; run one here only to debug its leg, and only
-# with the maintainer's yes. Never two at once: each stops and cleans a
-# project-local network, and both canister_upgrade runs share one.
+# cicd-ubuntu's `upgrade` job; run one here only to debug its leg. Never two
+# at once: each stops and cleans a project-local network, and both
+# canister_upgrade runs share one.
 
 # The released wasm's canister_pre_upgrade runs on a real replica here - the
 # one path all-tests' dev->dev upgrade cannot cover. Needs a release >= 6.1.0.
@@ -243,13 +244,12 @@ upgrade-test-llama: icpp-pro-test-identity
 verify-dev-install:
 	@python -m scripts.verify_dev_install
 
-# No CI job runs this target, and it is never for a laptop: together the
-# three legs start dozens of clang processes and a local network per demo
-# canister, which crashed a laptop twice (2026-11-28). CI runs the docs and
-# demos legs as separate jobs of siblings-verify.yml; the llama leg is not in
-# CI yet (README-feature-guide.md, Ceremony 4). The docs build, the demos
-# suite and the llama_cpp_canister native tests are independent, so they run
-# in parallel.
+# No CI job runs this target: together the three legs start dozens of clang
+# processes and a local network per demo canister, too heavy for one machine.
+# CI runs the docs and demos legs as separate jobs of siblings-verify.yml; the
+# llama leg is not in CI yet (README-feature-guide.md, Ceremony 4). The docs
+# build, the demos suite and the llama_cpp_canister native tests are
+# independent, so they run in parallel.
 .PHONY: siblings-verify-api
 siblings-verify-api:
 	$(MAKE) -j3 siblings-verify-docs siblings-verify-demos siblings-verify-llama
@@ -280,9 +280,9 @@ siblings-verify-llama: verify-dev-install
 	$(call sibling_step,llama_cpp_canister,$(SIBLING_LLAMA_CPP_CANISTER),test-llm-native)
 
 # Everything above plus the wasm-hash-sensitive llama_cpp_canister docker
-# build & prebuilt-wasm test (heavy: docker + models, hours). Not for a
-# laptop either; at release time llama_cpp_canister's own release process runs
-# its docker leg against the published icpp-pro.
+# build & prebuilt-wasm test (heavy: docker + models, hours). At release time
+# llama_cpp_canister's own release process runs its docker leg against the
+# published icpp-pro.
 .PHONY: siblings-verify-full
 siblings-verify-full: siblings-verify-api
 	$(MAKE) -C $(SIBLING_LLAMA_CPP_CANISTER) docker-build-wasm test-llm-wasm-prebuilt

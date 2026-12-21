@@ -34,7 +34,9 @@ by section, in order. This skill only lists what is easy to get wrong.
   that fits the run (the fuzz run takes about 3.5 hours): with
   `gh-wait run <run id>` when the maintainer's own instructions ("Keeping me
   informed") describe that tool, else with
-  `gh run watch --exit-status --interval 60 -R icppWorld/<repo> <run id>`.
+  `sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/<repo> <run id>`
+  (a run that was just created has no jobs yet, and the watch would return at
+  once).
   Wherever the guide watches a run, take the run's ID (from the URL
   `gh workflow run` prints, or from the guide's `gh run list` lookup), run
   only that part of its command, and wait on the ID that way. Never watch in

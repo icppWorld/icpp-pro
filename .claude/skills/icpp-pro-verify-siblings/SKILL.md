@@ -32,7 +32,7 @@ In an agent session, run only the `gh workflow run` part, take the run ID
 from the URL it prints, and wait on it in the background: with one
 `gh-wait run <run id>` when the maintainer's own instructions ("Keeping me
 informed") describe that tool, else with
-`gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro <run id>`.
+`sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro <run id>`.
 
 For a change in a sibling only, icpp-pro has no branch of that name: run it on
 `main` with an override for each sibling that has the branch (guide

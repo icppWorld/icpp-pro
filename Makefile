@@ -147,9 +147,18 @@ require-identity:
 	  icp identity list 2>/dev/null | sed 's/^/    /'; \
 	  exit 1; }
 
+# WASM = a greet.wasm that CI built, with its greet.wasm.sha256 next to it (the
+# `greet-wasm` artifact of cicd-ubuntu; see README-release-guide.md). It is
+# deployed after its sha256 is checked, and the canister must then run exactly
+# that wasm. Without WASM, the wasm is built here.
+WASM ?=
 .PHONY: greet-deploy-ic
 greet-deploy-ic: require-identity
+ifneq ($(WASM),)
+	python scripts/deploy_wasm.py --canister-dir src/icpp/canisters/greet --canister greet --wasm "$(WASM)" --environment ic --identity "$(IDENTITY)"
+else
 	cd src/icpp/canisters/greet && icpp build-wasm && icp deploy --environment ic --yes --identity $(IDENTITY)
+endif
 
 .PHONY: all-canister-native
 # The native tests run under a memory guard (icpp run-native): a bug that
@@ -436,16 +445,24 @@ install-jp-mac:
 install-homebrew-mac:
 	@command -v brew >/dev/null || /bin/bash -c "$$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
+# On a volume without extended attributes (e.g. exFAT), macOS writes an
+# AppleDouble file `._<name>.egg-info` next to the egg-info folder of an
+# editable install. pip reads it as package metadata, and the pip that ensurepip
+# bundles then fails with a UnicodeDecodeError. Every install writes them again.
+.PHONY: clean-appledouble-egg-info
+clean-appledouble-egg-info:
+	@rm -f src/._*.egg-info icpp-candid/src/._*.egg-info
+
 # Bootstrapping pip is its own target because the install-python-w-* targets
 # must install a sibling's requirements BEFORE the editable installs, and that
 # needs a working pip first.
 .PHONY: install-python-bootstrap
-install-python-bootstrap:
+install-python-bootstrap: clean-appledouble-egg-info
 	python -m ensurepip --upgrade
 	python -m pip install --upgrade pip
 
 .PHONY: install-python
-install-python:
+install-python: clean-appledouble-egg-info
 	# Use `python -m pip` rather than `pip`. On GitHub macOS runners the
 	# bare `pip` can resolve to a system Python framework (e.g.
 	# /Library/Frameworks/Python.framework/.../pip for Python 3.14) while

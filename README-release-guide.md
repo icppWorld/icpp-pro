@@ -18,7 +18,7 @@ maintainer asked for the sibling checks to move to CI, the item stayed in a
 todo file, and at the next release (2026-11-28) this guide still ran them
 locally.
 
-Every release gate is a CI run, except `make check-sibling-pins`, which you run
+Every test gate is a CI run, except `make check-sibling-pins`, which you run
 yourself.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
@@ -239,7 +239,9 @@ skipped, say so there, with the reason.
 ## Tag & publish
 
 **Prerequisite: do not tag until, on the exact icpp-pro and icpp-candid commits
-you are about to tag, `siblings-verify` has passed (see
+you are about to tag, the deep reviews have ended with nothing left to fix (see
+[Deep reviews of the release](#deep-reviews-of-the-release)), `siblings-verify`
+has passed (see
 [Verify the sibling repos](#verify-the-sibling-repos) for which run counts),
 icpp-pro's CI, its `upgrade` legs included, is green on a run that started
 after the icpp-candid commit to tag reached `main` (icpp-candid has no CI of its
@@ -320,10 +322,19 @@ deployments" on the run's page.
 - Redeploy greet canister to IC, as the identity that controls it on mainnet.
   The machine-wide active identity is usually `anonymous`, which cannot deploy,
   so the name comes from `.icp-identity` at the repo root (git-ignored, one
-  line, per developer - see README-contributors-guide.md):
+  line, per developer - see README-contributors-guide.md).
+
+  Deploy the wasm that CI built: the tag's `cicd-ubuntu` run keeps it as the
+  artifact `greet-wasm`, for 90 days, after deploying it to a local network.
+  Once that run has passed, from the root of icpp-pro:
+  ```bash
+  id=$(gh run list -R icppWorld/icpp-pro --workflow cicd-ubuntu.yml --branch vx.y.z --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n greet-wasm -D "$d" && make greet-deploy-ic WASM="$d/greet.wasm"
   ```
-  make greet-deploy-ic
-  ```
+  It checks the wasm against the sha256 in the artifact, deploys it, and fails
+  unless the canister then runs exactly that wasm. Always download by run ID,
+  from the run of the release: the sha256 is in the same artifact, so it shows
+  a damaged file, not where the wasm came from. `make greet-deploy-ic` without
+  `WASM` builds the wasm on your machine instead.
 - Bump the sibling version pins to the released version:
   - `icpp-demos/requirements.txt` — `icpp-pro>=X.Y.Z`, through an icpp-demos PR.
   - llama_cpp_canister and email-canister bump their own pins: hand each the
@@ -345,7 +356,17 @@ deployments" on the run's page.
 - Announcement in OpenChat
 - Update icpp-demos
   - Redeploy canister of api-reference, as the identity in icpp-demos'
-    own `.icp-identity` (from icpp-demos):
+    own `.icp-identity`, with the wasm that CI built: the demos leg of the
+    `siblings-verify` run that the push of the tagged commit to `main` started
+    keeps it as the artifact `api-reference-wasm`, for 90 days, after testing
+    it. From the root of icpp-demos, with icpp-pro next to it, both on an
+    up-to-date `main`:
+    ```bash
+    id=$(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --branch main --event push --commit "$(git -C ../icpp-pro rev-parse 'vx.y.z^{commit}')" --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n api-reference-wasm -D "$d" && make api-reference-deploy-ic WASM="$d/demo.wasm"
     ```
-    make api-reference-deploy-ic
-    ```
+    It makes the same checks as the greet deploy. The filters leave out the runs
+    started by hand: those can have tested a branch of icpp-demos that is not
+    merged. If the command finds no run, or `canisters/api_reference` changed on
+    icpp-demos' `main` after that run, start one without overrides, with
+    `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref vx.y.z`, and
+    once it has passed, use the ID from the URL it prints as `id`.

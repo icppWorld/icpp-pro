@@ -21,6 +21,7 @@ from icpp.utils import delete_build_folder, refuse_symlinked_folder
 from icpp.decorators import requires_wasi_sdk, requires_rust, requires_native_compiler
 from icpp.options_build import (
     CandidLibraryDirOption,
+    JobsOption,
     config_callback,
     to_compile_callback,
     option_to_compile_values_string,
@@ -66,6 +67,7 @@ def build_wasm(
         ),
     ] = "yes",
     candid_library_dir: CandidLibraryDirOption = None,
+    jobs: JobsOption = None,
 ) -> None:
     """Builds the wasm."""
 
@@ -85,7 +87,7 @@ def build_wasm(
         icpp_toml.libraries,
         config_default.WASM_AR_EXT,
     ):
-        build_library(config, candid_library_dir=candid_library_dir)
+        build_library(config, candid_library_dir=candid_library_dir, jobs=jobs)
 
     # ----------------------------------------------------------------------
     typer.echo("----------------------------")
@@ -228,7 +230,7 @@ def build_wasm(
                 typer.echo("--")
                 typer.echo("Compiling your C++ files:")
                 typer.echo(f"Compile command: {cpp_compile_cmd_mine()}")
-                run_in_parallel(cpp_compile_file_mine, cpp_files_list)
+                run_in_parallel(cpp_compile_file_mine, cpp_files_list, jobs=jobs)
             else:
                 cmd = f"{cpp_compile_cmd_mine()} -c {cpp_files}"
 
@@ -244,7 +246,7 @@ def build_wasm(
                 typer.echo("--")
                 typer.echo("Compiling your C files:")
                 typer.echo(f"Compile command: {c_compile_cmd_mine()}")
-                run_in_parallel(c_compile_file_mine, c_files_list)
+                run_in_parallel(c_compile_file_mine, c_files_list, jobs=jobs)
             else:
                 cmd = f"{c_compile_cmd_mine()} -c {c_files}"
 

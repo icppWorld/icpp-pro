@@ -29,9 +29,10 @@ CLI"). The 10-second wait is needed: a run watched the moment it is created
 has no jobs yet, and `gh run watch` returns at once. `--interval 60` keeps a
 long watch under the GitHub API limit (the default polls every 3 seconds).
 In an agent session, run only the `gh workflow run` part, take the run ID
-from the URL it prints, and wait on it with one `gh-wait run <run id>` in the
-background, as the maintainer's own instructions ("Keeping me informed")
-describe, in place of the foreground `gh run watch`.
+from the URL it prints, and wait on it in the background: with one
+`gh-wait run <run id>` when the maintainer's own instructions ("Keeping me
+informed") describe that tool, else with
+`sleep 10; gh run watch --exit-status --interval 60 -R icppWorld/icpp-pro <run id>`.
 
 For a change in a sibling only, icpp-pro has no branch of that name: run it on
 `main` with an override for each sibling that has the branch (guide

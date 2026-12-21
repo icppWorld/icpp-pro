@@ -31,6 +31,12 @@ concurrency:
 permissions:
   contents: read
 
+# Every step stops at its first failing command, also one inside a pipe. -l
+# activates the default conda environment ('test')
+defaults:
+  run:
+    shell: bash -l -eo pipefail {0}
+
 jobs:
   all-mac:
     name: all-mac
@@ -105,9 +111,7 @@ jobs:
       # -------------------------------------------------------------------
 
       - name: install
-        shell: bash -l {0} # activates the default conda environment ('test')
         run: |
-          set -e
           echo "Installing tool chains & dependencies"
           pwd
           make summary
@@ -118,7 +122,6 @@ jobs:
           make install-didc
 
       - name: versions
-        shell: bash -l {0}
         run: |
           echo "icpp --version: $(icpp --version)"
           echo "clang++ --version: $(clang++ --version)"
@@ -136,13 +139,11 @@ jobs:
           which icpp
 
       - name: install-wasi-sdk
-        shell: bash -l {0}
         run: |
           echo "Installing wasi-sdk"
           icpp install-wasi-sdk
 
       - name: install-rust
-        shell: bash -l {0}
         # Cargo's default network retry is 3 attempts. macos-15-intel
         # runners have shown longer-than-3-attempt DNS resolution flakes
         # against index.crates.io. Bump retry count and request timeout
@@ -188,13 +189,11 @@ jobs:
       # checks the x86_64 macOS wasm toolchain, for its own compile flags.
       - name: all-tests
         if: matrix.python-version == env.ALL_TESTS_PYTHON
-        shell: bash -l {0}
         run: |
           make all-tests JOBS=2 ${{ matrix.os == 'macos-15-intel' && 'CANISTERS=greet' || '' }}
 
       - name: smoke-tests
         if: matrix.python-version != env.ALL_TESTS_PYTHON
-        shell: bash -l {0}
         run: |
           make smoke-tests
 

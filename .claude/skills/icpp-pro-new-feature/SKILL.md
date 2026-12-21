@@ -81,8 +81,8 @@ Contributing); no red CI on an icpp-candid PR means nothing ran.
 - PRs: one per changed repo from the same branch name, cross-referencing the
   icpp-pro PR. Merge them in the order of the guide's Branching & PRs
   (icpp-candid first), then start a new `siblings-verify` run on `main` (the
-  guide has the command) and wait on its run ID with one `gh-wait` in the
-  background, as the icpp-pro-verify-siblings skill describes.
+  guide has the command) and wait on its run ID in the background, as
+  the icpp-pro-verify-siblings skill describes.
 - Reviews: as defined in the README's Contributing section (the only place
   they are defined). CodeRabbit's GitHub findings go through
   `/coderabbit:autofix`; it never blocks a merge.

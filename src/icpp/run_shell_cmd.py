@@ -1,6 +1,7 @@
 """Utility to run 'cmd' from python as a subprocess"""
 
 import concurrent.futures
+import os
 import subprocess
 import re
 import time
@@ -226,10 +227,11 @@ def run_in_parallel(
     """Calls func on every item in parallel threads; re-raises the first failure.
 
     Every call runs to completion before this returns or raises.
-    At most `jobs` calls run at the same time; None is Python's default,
-    min(32, CPUs + 4).
+    At most `jobs` calls run at the same time; None is one per CPU, because
+    a compile keeps a CPU busy.
     """
-    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as executor:
+    max_workers = jobs or os.cpu_count() or 1
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         # Consuming the results is what surfaces a worker's exception;
         # executor.map alone would silently drop it.
         list(executor.map(func, items))

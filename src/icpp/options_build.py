@@ -28,7 +28,7 @@ JobsOption = Annotated[
         min=1,
         help=(
             "Compile at most this many files at the same time. "
-            "Default: 4 more than the number of CPUs, at most 32."
+            "Default: the number of CPUs."
         ),
     ),
 ]

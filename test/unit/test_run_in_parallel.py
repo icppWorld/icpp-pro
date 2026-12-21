@@ -4,12 +4,14 @@ Regression: the parallel compile steps used a bare executor.map, which drops
 a worker's exception unless its result is consumed. A C++ file that failed to
 compile left `icpp build-wasm` exiting 0 with a wasm that lacked that file.
 
-Also: --jobs / ICPP_JOBS caps how many files compile at the same time.
+Also: --jobs / ICPP_JOBS caps how many files compile at the same time; without
+them it is one per CPU.
 """
 
 # pylint: disable=missing-function-docstring
 
 import concurrent.futures
+import os
 import subprocess
 import threading
 from typing import Optional
@@ -70,9 +72,21 @@ def test__runs_at_most_jobs_calls_at_the_same_time() -> None:
     assert peak == 2
 
 
-@pytest.mark.parametrize("jobs", [None, 3])
-def test__without_jobs_the_pool_has_its_default_size(
-    monkeypatch: pytest.MonkeyPatch, jobs: Optional[int]
+@pytest.mark.parametrize(
+    "jobs, cpus, expected",
+    [
+        (None, 6, 6),
+        (None, 64, 64),
+        (None, None, 1),  # the number of CPUs is unknown
+        (3, 6, 3),
+        (8, 6, 8),
+    ],
+)
+def test__without_jobs_the_pool_has_one_thread_per_cpu(
+    monkeypatch: pytest.MonkeyPatch,
+    jobs: Optional[int],
+    cpus: Optional[int],
+    expected: int,
 ) -> None:
     sizes: list[Optional[int]] = []
 
@@ -84,8 +98,9 @@ def test__without_jobs_the_pool_has_its_default_size(
             super().__init__(max_workers)
 
     monkeypatch.setattr(concurrent.futures, "ThreadPoolExecutor", Pool)
+    monkeypatch.setattr(os, "cpu_count", lambda: cpus)
     run_in_parallel(str, ["a.cpp"], jobs=jobs)
-    assert sizes == [jobs]
+    assert sizes == [expected]
 
 
 def jobs_probe() -> tuple[typer.Typer, list[Optional[int]]]:

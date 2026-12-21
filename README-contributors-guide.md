@@ -163,7 +163,7 @@ pytest -vv --network=local
 
 Use `make all-canister-deploy-local-pytest CANISTERS=<canister> ICPP_PRO_TEST_IDENTITY=<name>`
 to run a canister's tests as a different identity. Without `CANISTERS` it
-deploys every test canister: CI does that, never a laptop.
+deploys every test canister, as CI does.
 
 ### Install GitHub CLI
 
@@ -232,7 +232,7 @@ make smoke-tests
 ```
 
 The full suite (`make all-tests`) builds and deploys every test canister; CI
-runs it on every icpp-pro push that changes code, so do not run it on a laptop.
+runs it on every icpp-pro push that changes code.
 
 ## Development in VS Code
 

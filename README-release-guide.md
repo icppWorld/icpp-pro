@@ -15,13 +15,11 @@ working notes, so a worktree has none; without it, ask the maintainer for the
 open items). Do, or raise with the maintainer, every item that changes how a
 release is made, before following the steps below: on 2026-11-18 the
 maintainer asked for the sibling checks to move to CI, the item stayed in a
-todo file, and at the next release (2026-11-28) this guide's local run crashed
-the laptop twice.
+todo file, and at the next release (2026-11-28) this guide still ran them
+locally.
 
-Every release gate runs in CI. During a release the laptop runs no tests,
-only light steps such as `make check-sibling-pins`. The follow-up redeploys of
-greet and api-reference build their wasm on the laptop: until CI builds those
-wasms, ask the maintainer for a yes before each of these builds.
+Every release gate is a CI run, except `make check-sibling-pins`, which you run
+yourself.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the
 URL it prints, which needs `gh` >= 2.87.0 (README-contributors-guide.md,
@@ -36,6 +34,31 @@ the watched run fails (`--exit-status`).
 
 ## Checkout `main` Branch
 In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
+
+## Recommend to run or skip the long fuzz run
+
+At the start of each release, look at what changed since the previous release
+and recommend to the maintainer whether to run or skip the long fuzz run (an
+hour per target, about 3.5 hours in total), with the reasons. The maintainer
+decides.
+
+The fuzz targets compile icpp-candid and the harness in icpp-pro's `test/fuzz/`,
+and none of icpp-pro's `src/`. So look at:
+
+```bash
+# from: icpp-pro, on an up-to-date main; <prev tag> is the previous release tag
+git -C icpp-candid diff --stat <prev tag> HEAD
+git diff --stat <prev tag> HEAD -- test/fuzz scripts/fuzz.py version_clang.txt test/canisters/canister_candid_compliance/suite
+```
+
+- **Recommend to run** when icpp-candid's decoder, encoder, typed API or text
+  code changed, or the fuzz harness itself did.
+- **Recommend to skip** when neither did, e.g. when only versions, docs or
+  icpp-pro's own code changed (7.4.1 skipped it: only the Mock IC changed). CI
+  still fuzzes the version-bump commit for a minute per target.
+
+A skipped run is stated in the release notes. When a fix that merges later in
+the release changes any of that code, recommend again.
 
 ## Turn off Debug
 
@@ -64,10 +87,10 @@ Push the version.py directly to `main` branch in GitHub, with commit message `x.
 - Make sure the CI/CD passes
 
 Right after the version bump, start everything that takes long, in parallel:
-the deep reviews, the fuzz run and the sibling verification (sections below).
-They must all pass on the exact commits that get tagged, so if a fix merges,
-run the fuzz run and the sibling verification again on the new commits, and
-wait for their CI (`cicd-ubuntu` with its upgrade test, `cicd-mac`,
+the deep reviews, the sibling verification and, when the maintainer chose it,
+the long fuzz run (sections below). They must all pass on the exact commits
+that get tagged, so if a fix merges, run the sibling verification and a chosen
+fuzz run again on the new commits, and wait for their CI (`cicd-ubuntu` with its upgrade test, `cicd-mac`,
 `cicd-wheel-test`) to pass. Each of the three needs a passing run on `main`
 that started after the last fix (in either repo) reached `main`. A fix starts
 only the workflows whose paths it changes, and an icpp-candid-only fix starts
@@ -142,8 +165,8 @@ There is no manual wheel-install matrix. On the version-bump commit, CI runs:
   greet) on Python 3.11-3.13, and `make all-tests` on 3.14, on Linux, arm64
   macOS and Intel macOS (where all-tests deploys only greet).
 
-Publishing builds the wheels again in `release.yml`; nothing is built for
-release on a laptop.
+Publishing builds the wheels again in `release.yml`; a wheel you build yourself
+is never published.
 
 ## Upgrade test (backward-compatibility gate)
 
@@ -158,7 +181,7 @@ commit to tag that started after the icpp-candid commit to tag reached `main`
 
 ## Verify the sibling repos
 
-Mandatory before tagging, and run in CI, never on the laptop (see
+Mandatory before tagging, and run in CI (see
 README-feature-guide.md, Ceremony 4). The version-bump push to `main` starts
 it with every leg, the demos leg included; watch the run of that commit (a
 later push to `main` cancels it, and moves the commits to tag):
@@ -180,14 +203,18 @@ the URL of the run it creates:
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
 icpp-demos and llama_cpp_canister pins, which are bumped after the release
-(Follow up steps). It reads the clones next to icpp-pro: clone or pull
-icpp-demos, llama_cpp_canister and icpp-binaryen first.
+(Follow up steps). It needs clones of icpp-demos, llama_cpp_canister and
+icpp-binaryen next to icpp-pro. It fetches each one and reads the pins from its
+`origin/main`, so it does not matter which branch a clone is on.
 
 ## Fuzz the release candidate
 
-Mandatory before tagging; start it right after the version bump. On every push, CI fuzzes the Candid decoder & encoder
-for a minute per target. A release gets an hour per target, about 3.5 hours in
-total, from the manually triggered `fuzz` workflow:
+Only when the maintainer chose the long run (see
+[Recommend to run or skip the long fuzz run](#recommend-to-run-or-skip-the-long-fuzz-run)):
+start it right after the version bump. On every push that changes code, CI
+fuzzes the Candid decoder & encoder for a minute per target. The long run gives
+each target an hour, about 3.5 hours in total, in the manually triggered `fuzz`
+workflow:
 
 ```bash
 # Or: GitHub > Actions > fuzz > Run workflow
@@ -202,18 +229,19 @@ icpp-candid ref, add `-f icpp-candid-ref=<ref>`.
 A crash blocks the release. Download the input from the run's `fuzz-crashes`
 artifact, fix the bug in icpp-candid and keep the input in
 `test/fuzz/regressions/`. Put the run length, the result and the two commits
-printed by the run's `versions` step in the release notes.
+printed by the run's `versions` step in the release notes. When the run was
+skipped, say so there, with the reason.
 
 ## Tag & publish
 
 **Prerequisite: do not tag until, on the exact icpp-pro and icpp-candid commits
-you are about to tag, the `fuzz` workflow has passed with `seconds=3600`,
-`siblings-verify` has passed (see
+you are about to tag, `siblings-verify` has passed (see
 [Verify the sibling repos](#verify-the-sibling-repos) for which run counts),
 icpp-pro's CI, its `upgrade` legs included, is green on a run that started
 after the icpp-candid commit to tag reached `main` (icpp-candid has no CI of its
-own), and `make check-sibling-pins` passes but for the sibling pins.** The fuzz run is
-started by hand and nothing starts it for you; see
+own), `make check-sibling-pins` passes but for the sibling pins, and the `fuzz`
+workflow has passed with `seconds=3600`, unless the maintainer chose to skip
+it.** The fuzz run is started by hand and nothing starts it for you; see
 [Fuzz the release candidate](#fuzz-the-release-candidate). The fuzzed commits
 are in its `versions` step. To find the run:
 
@@ -224,8 +252,8 @@ gh run list -R icppWorld/icpp-pro --workflow fuzz.yml --branch main --status suc
 Publishing is **CI-only**. Pushing a `vX.Y.Z` tag runs that repo's
 `.github/workflows/release.yml`, which builds the distributions and uploads
 them to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/)
-(OIDC). There is no API token, no `.pypirc`, and nothing is ever uploaded from
-a laptop.
+(OIDC). There is no API token, no `.pypirc`, and nothing is ever uploaded
+by hand.
 
 Tag **icpp-candid first**: icpp-pro pins `icpp-candid==X.Y.Z`, and icpp-pro's
 release workflow refuses to publish until that exact version is on PyPI.
@@ -286,7 +314,6 @@ deployments" on the run's page.
 ## Follow up steps
 
 - Redeploy greet canister to IC, as the identity that controls it on mainnet.
-  It builds the wasm on the laptop: ask the maintainer for a yes first.
   The machine-wide active identity is usually `anonymous`, which cannot deploy,
   so the name comes from `.icp-identity` at the repo root (git-ignored, one
   line, per developer - see README-contributors-guide.md):
@@ -306,7 +333,7 @@ deployments" on the run's page.
     `make check-sibling-pins` does not read email-canister's pin: the Result
     of its handoff confirms that bump.
   - `make check-sibling-pins` is green once the icpp-demos pin and llama's bump
-    have merged and your sibling clones are pulled.
+    have merged.
 - Release new docs (the `icpp-docs` repo):
   - Update the version label in the `mkdocs.yml` nav (the only place it is),
     and add the release to `docs/release-notes.md`
@@ -314,8 +341,7 @@ deployments" on the run's page.
 - Announcement in OpenChat
 - Update icpp-demos
   - Redeploy canister of api-reference, as the identity in icpp-demos'
-    own `.icp-identity` (from icpp-demos). It builds the wasm on the laptop:
-    ask the maintainer for a yes first.
+    own `.icp-identity` (from icpp-demos):
     ```
     make api-reference-deploy-ic
     ```

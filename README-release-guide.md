@@ -18,7 +18,7 @@ maintainer asked for the sibling checks to move to CI, the item stayed in a
 todo file, and at the next release (2026-11-28) this guide still ran them
 locally.
 
-Every release gate is a CI run, except `make check-sibling-pins`, which you run
+Every test gate is a CI run, except `make check-sibling-pins`, which you run
 yourself.
 
 The `gh` commands below watch the run that `gh workflow run` creates, from the

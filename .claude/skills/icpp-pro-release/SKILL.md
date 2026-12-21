@@ -18,7 +18,7 @@ by section, in order. This skill only lists what is easy to get wrong.
   reasons, from the diffs the guide names ("Recommend to run or skip the long
   fuzz run"). The maintainer decides; go on with the steps that do not depend
   on the answer. State a skipped run in the release notes.
-- **Every release gate is a CI run, except `make check-sibling-pins`, which
+- **Every test gate is a CI run, except `make check-sibling-pins`, which
   you run yourself:** the upgrade test (`cicd-ubuntu`'s `upgrade` legs), the
   sibling verification (`siblings-verify`), the rest of CI and, when the
   maintainer chose it, the long fuzz run. A local `upgrade-test-*`,
@@ -77,8 +77,7 @@ by section, in order. This skill only lists what is easy to get wrong.
   note it for a fix in the source.
 - **The mainnet redeploys of greet and api-reference use the wasms that CI
   built** on the tagged commit: download each by run ID and pass it as
-  `WASM=`, with the guide's commands (Follow up steps). Ask the maintainer
-  before each deploy.
+  `WASM=`, with the guide's commands (Follow up steps).
 - **After the release:**
   - bump the icpp-demos pin, and release the docs (icpp-docs' version label,
     index and release notes, then deploy);

@@ -147,9 +147,18 @@ require-identity:
 	  icp identity list 2>/dev/null | sed 's/^/    /'; \
 	  exit 1; }
 
+# WASM = a greet.wasm that CI built, with its greet.wasm.sha256 next to it (the
+# `greet-wasm` artifact of cicd-ubuntu; see README-release-guide.md). It is
+# deployed after its sha256 is checked, and the canister must then run exactly
+# that wasm. Without WASM, the wasm is built here.
+WASM ?=
 .PHONY: greet-deploy-ic
 greet-deploy-ic: require-identity
+ifneq ($(WASM),)
+	python scripts/deploy_wasm.py --canister-dir src/icpp/canisters/greet --canister greet --wasm "$(WASM)" --environment ic --identity "$(IDENTITY)"
+else
 	cd src/icpp/canisters/greet && icpp build-wasm && icp deploy --environment ic --yes --identity $(IDENTITY)
+endif
 
 .PHONY: all-canister-native
 # The native tests run under a memory guard (icpp run-native): a bug that

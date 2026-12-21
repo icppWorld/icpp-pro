@@ -31,6 +31,12 @@ concurrency:
 permissions:
   contents: read
 
+# Every step stops at its first failing command, also one inside a pipe. -l
+# activates the default conda environment ('test')
+defaults:
+  run:
+    shell: bash -l -eo pipefail {0}
+
 jobs:
   all-ubuntu:
     name: all-ubuntu
@@ -103,9 +109,7 @@ jobs:
       # -------------------------------------------------------------------
 
       - name: install
-        shell: bash -l {0} # activates the default conda environment ('test')
         run: |
-          set -e
           echo "Installing tool chains & dependencies"
           pwd
           sudo apt-get update
@@ -118,7 +122,6 @@ jobs:
           make install-didc
 
       - name: versions
-        shell: bash -l {0}
         run: |
           echo "icpp --version: $(icpp --version)"
           echo "clang++ --version: $(clang++ --version)"
@@ -136,13 +139,11 @@ jobs:
           which icpp
 
       - name: install-wasi-sdk
-        shell: bash -l {0}
         run: |
           echo "Installing wasi-sdk"
           icpp install-wasi-sdk
 
       - name: install-rust
-        shell: bash -l {0}
         # Bump cargo's default network-retry from 3 to 10 to weather
         # transient DNS / index.crates.io hiccups on the runner.
         env:
@@ -179,9 +180,33 @@ jobs:
       # gets its own local network, and they mostly wait on the replica.
       - name: all-tests
         if: matrix.python-version == env.ALL_TESTS_PYTHON
-        shell: bash -l {0}
         run: |
           make all-tests JOBS=3
+
+      # The wasm a release deploys to the greet canister on mainnet
+      # (README-release-guide.md, Follow up steps). Built again, because
+      # all-tests leaves the wasm of whichever icpp*.toml it built last.
+      # Deployed to a local network with the script that deploys it to mainnet.
+      - name: greet-wasm
+        if: matrix.python-version == env.ALL_TESTS_PYTHON
+        working-directory: src/icpp/canisters/greet
+        run: |
+          icpp build-wasm
+          (cd build && sha256sum greet.wasm | tee greet.wasm.sha256)
+          rm -rf .icp/cache
+          icp network start --background
+          trap 'icp network stop' EXIT
+          python "$GITHUB_WORKSPACE/scripts/deploy_wasm.py" --canister-dir . --canister greet --wasm build/greet.wasm --environment local --identity icpp-pro-testing
+
+      - name: keep-greet-wasm
+        if: matrix.python-version == env.ALL_TESTS_PYTHON
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: greet-wasm
+          path: |
+            src/icpp/canisters/greet/build/greet.wasm
+            src/icpp/canisters/greet/build/greet.wasm.sha256
+          if-no-files-found: error
 
       # Fuzzes icpp-candid's decoder & encoder under ASan & UBSan (scripts/fuzz.py): first
       # every seed (the compliance suite's blobs) and every input that once
@@ -189,7 +214,6 @@ jobs:
       # target. libFuzzer comes with the clang runtime package.
       - name: fuzz
         if: matrix.python-version == env.ALL_TESTS_PYTHON
-        shell: bash -l {0}
         run: |
           sudo apt-get install -y libclang-rt-$(cat version_clang.txt)-dev
           make fuzz FUZZ_SECONDS=60
@@ -204,7 +228,6 @@ jobs:
 
       - name: smoke-tests
         if: matrix.python-version != env.ALL_TESTS_PYTHON
-        shell: bash -l {0}
         run: |
           make smoke-tests
 
@@ -257,7 +280,6 @@ jobs:
     # icpp-pro is checked out next to icpp-demos, as the Makefile expects
     defaults:
       run:
-        shell: bash -l {0} # activates the default conda environment ('test')
         working-directory: icpp-pro
 
     steps:
@@ -309,7 +331,6 @@ jobs:
         env:
           WITH_DEMOS: ${{ matrix.leg == 'demos-files' }}
         run: |
-          set -e
           sudo apt-get update
           sudo apt-get install -y build-essential
           make install-icp

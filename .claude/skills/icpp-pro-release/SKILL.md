@@ -18,16 +18,18 @@ by section, in order. This skill only lists what is easy to get wrong.
   reasons, from the diffs the guide names ("Recommend to run or skip the long
   fuzz run"). The maintainer decides; go on with the steps that do not depend
   on the answer. State a skipped run in the release notes.
-- **Every release gate is a CI run:** the upgrade test (`cicd-ubuntu`'s
-  `upgrade` legs), the sibling verification (`siblings-verify`) and, when the
+- **Every release gate is a CI run, except `make check-sibling-pins`, which
+  you run yourself:** the upgrade test (`cicd-ubuntu`'s `upgrade` legs), the
+  sibling verification (`siblings-verify`), the rest of CI and, when the
   maintainer chose it, the long fuzz run. A local `upgrade-test-*`,
   `siblings-verify-*` or `all-tests` run counts for no gate; start debugging a
   red leg from its CI log.
 - **Start the long work right after the version bump, in parallel:** the
   review-only PRs and their deep reviews, and, when the maintainer chose the
-  long fuzz run, `fuzz.yml` with `seconds=3600`. The version-bump push starts `siblings-verify`, demos leg
-  included, and `cicd-ubuntu` with its upgrade test by itself; a run counts
-  only if it started after the icpp-candid commit to tag reached `main`.
+  long fuzz run, `fuzz.yml` with `seconds=3600`. The version-bump push starts
+  `siblings-verify`, demos leg included, and `cicd-ubuntu` with its upgrade
+  test by itself; a run counts only if it started after the icpp-candid commit
+  to tag reached `main`.
   Wait on each run with one `gh-wait run <run id>` in the background, as the
   maintainer's own instructions ("Keeping me informed") describe: it wakes
   the session when that run ends, with a time limit that fits the run (the
@@ -54,21 +56,22 @@ by section, in order. This skill only lists what is easy to get wrong.
 - **A fix that merges moves the commits to tag:** CI, with its upgrade test,
   the sibling verification and the long fuzz run, if chosen, must pass again
   on the new commits. After a skipped fuzz run, recommend again when the fix
-  changes code the fuzz targets compile. Each of `cicd-ubuntu`, `cicd-mac` and `cicd-wheel-test` needs a
-  passing run on `main` that started after the last fix (in either repo)
+  changes anything in the guide's two fuzz diffs. Each of `cicd-ubuntu`,
+  `cicd-mac` and `cicd-wheel-test` needs a passing run on `main` that started after the last fix (in either repo)
   reached `main`; a fix starts only the workflows whose paths it changes, and
   an icpp-candid-only fix starts none. Start each one that has no such run
   (the guide has the command).
 - **Tag icpp-candid first,** and only once every gate of the guide's tag
   prerequisite has passed on the commits to tag (`siblings-verify`, the
-  upgrade test, the long fuzz run unless the maintainer chose to skip it, CI, `make check-sibling-pins` but for the sibling pins).
+  upgrade test, CI, `make check-sibling-pins` but for the sibling pins, and
+  the long fuzz run unless the maintainer chose to skip it).
   Publishing is CI-only (trusted publishing); a red release leg means nothing
   was published.
 - **Check the release-notes draft against the source before its first review
   round:** compare each statement about behavior with the header comment and
   the code it describes, and use the comment's own terms for when something
   happens. Prose that restates a comment loosely costs a `/code-review` round
-  per imprecision (8 rounds at 7.4.1). When the comment itself is imprecise,
+  per imprecision. When the comment itself is imprecise,
   note it for a fix in the source.
 - **After the release:**
   - bump the icpp-demos pin, and release the docs (icpp-docs' version label,

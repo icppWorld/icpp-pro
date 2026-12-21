@@ -37,8 +37,9 @@ In the `icpp-pro` & `icpp-candid` repositories, checkout the `main` branch.
 
 ## Recommend to run or skip the long fuzz run
 
-At the start of each release, look at what changed since the previous release
-and recommend to the maintainer whether to run or skip the long fuzz run (an
+At the start of each release, look at what changed since the last release that
+had the long fuzz run (the release notes say which ones skipped it) and
+recommend to the maintainer whether to run or skip the long fuzz run (an
 hour per target, about 3.5 hours in total), with the reasons. The maintainer
 decides.
 
@@ -46,9 +47,10 @@ The fuzz targets compile icpp-candid and the harness in icpp-pro's `test/fuzz/`,
 and none of icpp-pro's `src/`. So look at:
 
 ```bash
-# from: icpp-pro, on an up-to-date main; <prev tag> is the previous release tag
-git -C icpp-candid diff --stat <prev tag> HEAD
-git diff --stat <prev tag> HEAD -- test/fuzz scripts/fuzz.py version_clang.txt test/canisters/canister_candid_compliance/suite
+# from: icpp-pro, with both repos on an up-to-date main; <fuzzed tag> is the
+# tag of the last release that had the long fuzz run
+git -C icpp-candid diff --stat <fuzzed tag> HEAD
+git diff --stat <fuzzed tag> HEAD -- test/fuzz scripts/fuzz.py scripts/candid_compliance version_clang.txt test/canisters/canister_candid_compliance/suite
 ```
 
 - **Recommend to run** when icpp-candid's decoder, encoder, typed API or text
@@ -58,7 +60,7 @@ git diff --stat <prev tag> HEAD -- test/fuzz scripts/fuzz.py version_clang.txt t
   still fuzzes the version-bump commit for a minute per target.
 
 A skipped run is stated in the release notes. When a fix that merges later in
-the release changes any of that code, recommend again.
+the release changes anything in these two diffs, recommend again.
 
 ## Turn off Debug
 
@@ -203,9 +205,10 @@ the URL of the run it creates:
 
 Run `make check-sibling-pins` before tagging: every line must pass except the
 icpp-demos and llama_cpp_canister pins, which are bumped after the release
-(Follow up steps). It needs clones of icpp-demos, llama_cpp_canister and
-icpp-binaryen next to icpp-pro. It fetches each one and reads the pins from its
-`origin/main`, so it does not matter which branch a clone is on.
+(Follow up steps). Run it from the main checkout, not from a worktree: it needs
+clones of icpp-demos, llama_cpp_canister and icpp-binaryen next to icpp-pro. It
+fetches each one and reads the pins from its `origin/main`, so it does not
+matter which branch a clone is on.
 
 ## Fuzz the release candidate
 

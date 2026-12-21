@@ -45,8 +45,10 @@ touched:
 
 ```bash
 make all-static
+make install-didc   # once: the native tests in Candid text run didc
 (cd test/canisters/<touched> && icpp build-native && icpp run-native)
-(cd test/canisters/<touched> && icpp build-wasm)
+# builds the wasm, deploys it to a local network and runs its pytest:
+make all-canister-deploy-local-pytest CANISTERS=<touched>
 ```
 
 CI runs `make all-tests` and the upgrade test (`cicd-ubuntu`'s `upgrade` job)

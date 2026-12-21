@@ -132,7 +132,8 @@ make all-static                  # clang-format + black + pylint + mypy
 make install-didc                # once: the native tests in Candid text run didc
 # targeted, for the canisters you touched:
 (cd test/canisters/<canister> && icpp build-native && icpp run-native)
-(cd test/canisters/<canister> && icpp build-wasm)
+# builds the wasm, deploys it to a local network and runs its pytest:
+make all-canister-deploy-local-pytest CANISTERS=<canister>
 ```
 
 The full suite (`make all-tests`) builds and deploys every test canister, which

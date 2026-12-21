@@ -277,9 +277,11 @@ jobs:
       CARGO_NET_RETRY: "10"
       CARGO_HTTP_TIMEOUT: "60"
 
-    # icpp-pro is checked out next to icpp-demos, as the Makefile expects
+    # icpp-pro is checked out next to icpp-demos, as the Makefile expects.
+    # These defaults replace the workflow's, so the shell is repeated
     defaults:
       run:
+        shell: bash -l -eo pipefail {0}
         working-directory: icpp-pro
 
     steps:

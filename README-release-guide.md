@@ -357,12 +357,16 @@ deployments" on the run's page.
 - Update icpp-demos
   - Redeploy canister of api-reference, as the identity in icpp-demos'
     own `.icp-identity`, with the wasm that CI built: the demos leg of the
-    `siblings-verify` run of the tagged icpp-pro commit keeps it as the
-    artifact `api-reference-wasm`, for 90 days, after testing it. From the
-    root of icpp-demos, with icpp-pro next to it on an up-to-date `main`:
+    `siblings-verify` run that the push of the tagged commit to `main` started
+    keeps it as the artifact `api-reference-wasm`, for 90 days, after testing
+    it. From the root of icpp-demos, with icpp-pro next to it, both on an
+    up-to-date `main`:
     ```bash
-    id=$(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --commit "$(git -C ../icpp-pro rev-parse 'vx.y.z^{commit}')" --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n api-reference-wasm -D "$d" && make api-reference-deploy-ic WASM="$d/demo.wasm"
+    id=$(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --branch main --event push --commit "$(git -C ../icpp-pro rev-parse 'vx.y.z^{commit}')" --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n api-reference-wasm -D "$d" && make api-reference-deploy-ic WASM="$d/demo.wasm"
     ```
-    It makes the same checks as the greet deploy. If `canisters/api_reference`
-    changed on icpp-demos' `main` after that run, start a new one first with
-    `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref vx.y.z`.
+    It makes the same checks as the greet deploy. The filters leave out the runs
+    started by hand: those can have tested a branch of icpp-demos that is not
+    merged. If the command finds no run, or `canisters/api_reference` changed on
+    icpp-demos' `main` after that run, start one without overrides, with
+    `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref vx.y.z`, and
+    once it has passed, use the ID from the URL it prints as `id`.

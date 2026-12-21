@@ -54,13 +54,15 @@ icpp run-native   # runs ./build-native/mockic.exe under the memory guard
 
 # WASM build + deploy + pytest against local network.
 # Deploy as the same identity the tests run as, so the caller of a test is the
-# canister's controller. `make` creates `icpp-pro-testing` if it is missing.
+# canister's controller. Once, from the repo root: `make icpp-pro-test-identity`
+# creates `icpp-pro-testing`.
 cd test/canisters/canister_1
 export ICPP_PRO_TEST_IDENTITY=icpp-pro-testing
 icpp build-wasm
 icp network start --background
 icp deploy --environment local --yes --identity $ICPP_PRO_TEST_IDENTITY
 pytest --network=local
+icp network stop
 ```
 
 ## Architecture
@@ -91,6 +93,7 @@ pytest --network=local
   (CI's `upgrade` job; `make upgrade-test-canister-upgrade` debugs it locally),
   guarding IC_API in `canister_pre_upgrade` / `canister_post_upgrade`
 - `scripts/` - CI orchestration (all_canister_native.py, all_canister_deploy_local_pytest.py)
+  and `deploy_wasm.py`, which deploys a wasm that CI built (README-release-guide.md)
 - `icpp-candid/` - Nested dependency repo (C++ Candid library, separate PyPI package)
 
 ### Build Modes

@@ -18,8 +18,10 @@ ICPP_PRO_TEST_IDENTITY=${ICPP_PRO_TEST_IDENTITY:-greet-testing}
 export ICPP_PRO_TEST_IDENTITY
 # `icp identity principal` exits non-zero for an unknown name, which is an exact
 # check - unlike grepping `icp identity list`.
+# `icp identity new` prints the seed phrase of the new identity on stdout: drop
+# stdout, so it does not end up in a log, and keep stderr (warnings and errors).
 icp identity principal --identity "$ICPP_PRO_TEST_IDENTITY" >/dev/null 2>&1 || \
-  icp identity new "$ICPP_PRO_TEST_IDENTITY" --storage plaintext
+  icp identity new "$ICPP_PRO_TEST_IDENTITY" --storage plaintext >/dev/null
 
 #######################################################################
 echo " "

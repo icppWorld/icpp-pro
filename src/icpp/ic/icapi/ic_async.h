@@ -243,8 +243,8 @@ private:
 };
 
 // The return type of a coroutine that makes calls, started from the exported
-// method. It starts right away and runs until its first co_await; the rest
-// runs in the callbacks.
+// method. It starts right away and runs until it first suspends on a call
+// or a yield; the rest runs in the callbacks.
 class IC_Async {
 public:
   struct promise_type;

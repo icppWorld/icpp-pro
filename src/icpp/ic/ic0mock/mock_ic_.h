@@ -216,6 +216,9 @@ public:
 
   int assert_candid_out(const std::string &candid_out_expected);
 
+  // Passes when the call replies with candid_out_expected, in hex. Data that
+  // the call appended without sending it is not a reply. An empty
+  // candid_out_expected skips both checks: the call need not reply.
   int run_test(const std::string &test_name, void (*api_callback)(),
                const std::string &candid_in,
                const std::string &candid_out_expected,
@@ -272,6 +275,10 @@ private:
                        const std::string &candid_in, const bool silent_on_trap,
                        const std::string &caller,
                        const std::function<bool()> &reply_ok);
+
+  // Whether the call of the test sent a reply: not when it rejected, nor when
+  // it only appended reply data. Prints why not
+  bool reply_sent();
 
   // Counts a failed test, and exits when the MockIC exits on a failure.
   // Returns 1, what a failed test returns

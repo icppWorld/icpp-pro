@@ -321,6 +321,17 @@ bool IC_CallsAwaiter::suspend(std::coroutine_handle<> handle,
   check_call_entry("IC_Call");
   CanisterBase *entry = current_entry();
   m_state->composite = entry != nullptr && entry->is_composite();
+  // Every trap comes before the first call is performed: from then on, the
+  // callbacks use m_state, which the destructor deletes after a trap in the
+  // Mock IC. (On the IC, a trap rolls the performed calls back.)
+  if (m_state->composite) {
+    for (const IC_Call &call : m_calls) {
+      if (call.m_cycles > 0) {
+        IC_API::trap("IC_Call::with_cycles: a composite query can't send "
+                     "cycles along with a call");
+      }
+    }
+  }
   m_state->handle = handle;
   m_state->root = root;
   m_state->ic_api = live_ic_api();
@@ -329,10 +340,6 @@ bool IC_CallsAwaiter::suspend(std::coroutine_handle<> handle,
 
   for (uint32_t i = 0; i < m_calls.size(); ++i) {
     const IC_Call &call = m_calls[i];
-    if (m_state->composite && call.m_cycles > 0) {
-      IC_API::trap("IC_Call::with_cycles: a composite query can't send "
-                   "cycles along with a call");
-    }
     // A call that is not performed gets its error right away: no callback
     // will ever run for it. The balance is checked per call: each one
     // performed lowers it.

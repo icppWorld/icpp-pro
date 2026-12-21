@@ -18,6 +18,21 @@ CandidLibraryDirOption = Annotated[
     ),
 ]
 
+# How many source files a build command compiles at the same time
+JobsOption = Annotated[
+    Optional[int],
+    typer.Option(
+        "--jobs",
+        "-j",
+        envvar="ICPP_JOBS",
+        min=1,
+        help=(
+            "Compile at most this many files at the same time. "
+            "Default: 4 more than the number of CPUs, at most 32."
+        ),
+    ),
+]
+
 option_to_compile_values = ["all", "mine", "mine-no-lib"]
 # pylint: disable=invalid-name
 option_to_compile_values_string = f"[{'/'.join(option_to_compile_values)}]"

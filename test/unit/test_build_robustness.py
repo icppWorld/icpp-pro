@@ -15,7 +15,8 @@ Regressions:
 - the AppleDouble files macOS writes on exFAT (`._<name>`) were compiled, and
   a build folder could not be deleted when macOS deleted them first.
 
-Also: the native build is optimized (-O2), and a project's -O0 overrides it.
+Also: the native build is optimized (-O2), and a project's -O0 overrides it;
+--jobs reaches every compile, those of the libraries included.
 """
 
 # pylint: disable=missing-function-docstring, import-outside-toplevel, redefined-outer-name
@@ -405,7 +406,7 @@ def stub_compiles(monkeypatch: pytest.MonkeyPatch, module: str) -> list[str]:
     """The compiles of a library build only record their compile commands."""
     commands: list[str] = []
 
-    def record(fn: Any, files: list[str]) -> None:
+    def record(fn: Any, files: list[str], **_kwargs: Any) -> None:
         del files
         commands.append(
             fn.keywords.get("cpp_compile_cmd", fn.keywords.get("c_compile_cmd"))
@@ -707,7 +708,7 @@ def stub_compiles_by_library(
     library folder and language ("cpp" or "c")."""
     commands: Dict[str, Dict[str, str]] = {}
 
-    def record(fn: Any, files: list[str]) -> None:
+    def record(fn: Any, files: list[str], **_kwargs: Any) -> None:
         del files
         language = "cpp" if "cpp_compile_cmd" in fn.keywords else "c"
         commands.setdefault(fn.keywords["path"].name, {})[language] = fn.keywords[
@@ -835,7 +836,7 @@ def test__wasm_flags_reach_every_compile_of_the_canister(
     monkeypatch.setattr(
         commands_build_wasm,
         "run_in_parallel",
-        lambda fn, files: [fn(file) for file in files],
+        lambda fn, files, **_kwargs: [fn(file) for file in files],
     )
     with pytest.raises(LinkStarted):
         inspect.unwrap(commands_build_wasm.build_wasm)(to_compile="mine-no-lib")
@@ -941,7 +942,7 @@ def test__a_project_o0_comes_after_the_native_default_o2(
     monkeypatch.setattr(
         commands_build_native,
         "run_in_parallel",
-        lambda fn, files: [fn(file) for file in files],
+        lambda fn, files, **_kwargs: [fn(file) for file in files],
     )
     with pytest.raises(LinkStarted):
         inspect.unwrap(commands_build_native.build_native)()
@@ -1036,3 +1037,62 @@ def test__appledouble_files_of_a_project_are_not_compiled(
     names = sorted(Path(x).name for x in icpp_toml.build_wasm["cpp_files_list"])
     expected = ["my_canister.cpp"] + ([".hidden.cpp"] if "/.*" in pattern else [])
     assert names == sorted(expected)
+
+
+# ---------------------------------------------------------------------------
+# --jobs reaches every compile
+
+
+@pytest.mark.parametrize("module", ["build_library", "build_library_native"])
+def test__a_library_build_compiles_with_the_given_jobs(
+    project: Path, monkeypatch: pytest.MonkeyPatch, module: str
+) -> None:
+    load_icpp_toml(monkeypatch, WASM_TABLE + write_two_libraries(project))
+    command = importlib.import_module(f"icpp.commands_{module}")
+    jobs_seen: list[Optional[int]] = []
+
+    def record(_fn: Any, _files: list[str], jobs: Optional[int] = None) -> None:
+        jobs_seen.append(jobs)
+
+    monkeypatch.setattr(command, "run_in_parallel", record)
+    monkeypatch.setattr(command, "run_shell_cmd", lambda *_a, **_k: "")
+    inspect.unwrap(getattr(command, module))(jobs=2)
+    # At least the C++ and the C files of the two libraries, and icpp-candid's
+    assert len(jobs_seen) >= 5
+    assert set(jobs_seen) == {2}
+
+
+@pytest.mark.parametrize(
+    "module, builder",
+    [
+        ("build_wasm", "build_library"),
+        ("build_native", "build_library_native"),
+    ],
+)
+def test__a_canister_build_passes_jobs_to_its_libraries_and_compiles(
+    project: Path, monkeypatch: pytest.MonkeyPatch, module: str, builder: str
+) -> None:
+    (project / "src" / "my_canister.cpp").write_text("", encoding="utf-8")
+    (project / "src" / "helper.c").write_text("", encoding="utf-8")
+    (project / "src" / "my_canister.did").write_text("service : {}", "utf-8")
+    load_icpp_toml(monkeypatch, WASM_TABLE + 'c_paths = ["src/*.c"]\n')
+    command = importlib.import_module(f"icpp.commands_{module}")
+    jobs_seen: Dict[str, list[Optional[int]]] = {"libraries": [], "canister": []}
+
+    def built(*_a: Any, jobs: Optional[int] = None, **_k: Any) -> None:
+        jobs_seen["libraries"].append(jobs)
+
+    def record(_fn: Any, _files: list[str], jobs: Optional[int] = None) -> None:
+        jobs_seen["canister"].append(jobs)
+
+    def run(cmd: str, **_kwargs: Any) -> str:
+        if "*.o" in cmd:
+            raise LinkStarted
+        return ""
+
+    monkeypatch.setattr(command, builder, built)
+    monkeypatch.setattr(command, "run_in_parallel", record)
+    monkeypatch.setattr(command, "run_shell_cmd", run)
+    with pytest.raises(LinkStarted):
+        inspect.unwrap(getattr(command, module))(jobs=2)
+    assert jobs_seen == {"libraries": [2], "canister": [2, 2]}

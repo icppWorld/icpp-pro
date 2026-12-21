@@ -23,11 +23,14 @@
 // ic_api.get_caller() is still the original caller.
 //
 // A trap after a co_await rolls back only that message. State set before a
-// commit point stays, so a flag like busy[key] = true, set before the first
-// co_await, stays set forever when a later message traps. An RAII guard does
-// not help: the cleanup destroys the coroutine frame without running its
-// destructors. Give such an entry a time-to-live, e.g. store its start time
-// and treat it as expired after a while.
+// commit point stays, so a flag like busy[key] = true, set before a co_await,
+// is still set when the code after it traps. Clear it in the destructor of a
+// local (an RAII guard), created once the flag was found clear and set: the
+// cleanup callback destroys the coroutine, which runs the destructors of its
+// parameters and of the locals in scope at the co_await, and keeps their state
+// changes. Such a destructor can't make calls or reply, and if it traps, its
+// changes are rolled back. A time-to-live as well covers a failed cleanup, but
+// only where a second call may run while the first can still continue.
 //
 // The mechanics follow the Rust CDK (ic-cdk): one callback function for both
 // reply and reject, with the call state as its env, and a cleanup callback

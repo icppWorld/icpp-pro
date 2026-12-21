@@ -171,7 +171,6 @@ SIBLING_ICPP_DEMOS ?= ../icpp-demos
 SIBLING_ICPP_DOCS ?= ../icpp-docs
 SIBLING_LLAMA_CPP_CANISTER ?= ../llama_cpp_canister
 
-# Verifies version & linter pins are in sync across all the repos.
 # Fuzzes icpp-candid's decoder & encoder with libFuzzer, under ASan & UBSan (scripts/fuzz.py).
 # fuzz-replay runs every seed & regression once (CI); fuzz runs each target for
 # FUZZ_SECONDS. On a Mac, libFuzzer needs `brew install llvm`.
@@ -183,6 +182,8 @@ fuzz-replay:
 fuzz:
 	@python -m scripts.fuzz run --seconds $(FUZZ_SECONDS)
 
+# Verifies version & linter pins are in sync across all the repos. Fetches the
+# sibling clones and reads their origin/main.
 .PHONY: check-sibling-pins
 check-sibling-pins:
 	@python -m scripts.check_sibling_pins

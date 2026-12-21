@@ -46,7 +46,8 @@ touched:
 ```bash
 make all-static
 make install-didc   # once: the native tests in Candid text run didc
-(cd test/canisters/<touched> && icpp build-native && icpp run-native)
+# every native config of the canister, built and run:
+python -m scripts.all_canister_native --max-gb 0.5 --canister <touched>
 # builds the wasm, deploys it to a local network and runs its pytest:
 make all-canister-deploy-local-pytest CANISTERS=<touched>
 ```

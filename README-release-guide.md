@@ -53,11 +53,12 @@ git -C icpp-candid diff --stat <fuzzed tag> HEAD
 git diff --stat <fuzzed tag> HEAD -- test/fuzz scripts/fuzz.py scripts/candid_compliance version_clang.txt test/canisters/canister_candid_compliance/suite
 ```
 
-- **Recommend to run** when icpp-candid's decoder, encoder, typed API or text
-  code changed, or the fuzz harness itself did.
+- **Recommend to run** when the code under icpp-candid's `src/icpp_candid/`
+  (`candid/`, `hooks/`, `vendors/`) changed, or the fuzz harness did.
 - **Recommend to skip** when neither did, e.g. when only versions, docs or
-  icpp-pro's own code changed (7.4.1 skipped it: only the Mock IC changed). CI
-  still fuzzes the version-bump commit for a minute per target.
+  icpp-pro's own code changed (7.4.1 skipped it: icpp-candid changed only its
+  version, and the harness did not change). CI still fuzzes the version-bump
+  commit for a minute per target.
 
 A skipped run is stated in the release notes. When a fix that merges later in
 the release changes anything in these two diffs, recommend again.

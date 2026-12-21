@@ -23,10 +23,11 @@ All repos are cloned as siblings, per the contributors guide:
 | `llama_cpp_canister`   | llama.cpp as a C++ canister               | PyPI `icpp-pro==X.Y.Z` in `requirements.txt` AND `docker/docker-compose.yml`; wasm-hash sensitive; test identity `llama-cpp-testing` |
 
 `make check-sibling-pins` verifies the version and linter pins across all of
-them but icpp-docs, which has none — run it whenever in doubt. It fetches the
-sibling clones and reads their `origin/main`, whatever branch they are on, so
-a sibling's pin bump counts once it has merged; icpp-pro and icpp-candid are
-read from your working tree.
+them but icpp-docs, which has none, and icpp-pro's `icpp-binaryen` pin, for
+which it needs a clone of icpp-binaryen next to the others. Run it whenever in
+doubt. It fetches the sibling clones and reads their `origin/main`, whatever
+branch they are on, so a sibling's pin bump counts once it has merged; icpp-pro
+and icpp-candid are read from your working tree.
 
 ## The backward-compatibility rule
 
@@ -131,7 +132,8 @@ conda activate icpp-pro
 make all-static                  # clang-format + black + pylint + mypy
 make install-didc                # once: the native tests in Candid text run didc
 # targeted, for the canisters you touched:
-(cd test/canisters/<canister> && icpp build-native && icpp run-native)
+# every native config of the canister, built and run:
+python -m scripts.all_canister_native --max-gb 0.5 --canister <canister>
 # builds the wasm, deploys it to a local network and runs its pytest:
 make all-canister-deploy-local-pytest CANISTERS=<canister>
 ```
@@ -170,7 +172,7 @@ has a `test/test_after_upgrade.py` and runs those tests. Options:
 
 For changes to IC_API / core headers, the same gate can run against the
 heaviest downstream consumer. It builds and deploys llama_cpp_canister twice,
-so run it only with the maintainer's OK, and never next to another heavy run:
+so never run it next to another heavy run:
 
 ```bash
 make upgrade-test-llama

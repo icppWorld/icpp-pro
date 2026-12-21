@@ -1,8 +1,8 @@
 """Checks that version & linter pins are in sync across the icpp repos.
 
-The layout is the one prescribed by README-contributors-guide.md: icpp-demos,
-icpp-docs & llama_cpp_canister are cloned as siblings of icpp-pro, and
-icpp-candid is nested inside icpp-pro.
+The layout is the one prescribed by README-contributors-guide.md: icpp-demos
+& llama_cpp_canister are cloned as siblings of icpp-pro, and icpp-candid is
+nested inside icpp-pro. icpp-binaryen must be cloned as a sibling too.
 
 icpp-pro and icpp-candid are read from the working tree. The siblings are
 fetched and read from their origin/main, whatever branch the clone is on.

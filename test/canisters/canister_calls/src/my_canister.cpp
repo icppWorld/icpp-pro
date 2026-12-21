@@ -600,25 +600,46 @@ IC_Async cq_greet_async() {
 }
 void cq_greet() { cq_greet_async(); }
 
-// greet_q on several canisters at once:
-// '(vec {a; b})' -> '(vec {"ok:Hello, C++!"; "ok:Hello, C++!"})'
-IC_Async cq_all_async() {
-  IC_API ic_api(CanisterCompositeQuery{"cq_all"}, false);
-  std::vector<std::string> callees;
-  ic_api.from_wire(CandidTypeVecPrincipal{&callees});
+namespace {
+// A call to greet_q of each callee
+std::vector<IC_Call> greet_q_calls(const std::vector<std::string> &callees) {
   std::vector<IC_Call> calls;
   for (const std::string &callee : callees) {
     calls.push_back(
         IC_Call::bounded_wait(CandidTypePrincipal{callee}, "greet_q")
             .with_arg(CandidTypeText{"C++"}));
   }
-  std::vector<IC_CallResult<IC_CallReply>> results = co_await IC_CallAll(calls);
+  return calls;
+}
+} // namespace
+
+// greet_q on several canisters at once:
+// '(vec {a; b})' -> '(vec {"ok:Hello, C++!"; "ok:Hello, C++!"})'
+IC_Async cq_all_async() {
+  IC_API ic_api(CanisterCompositeQuery{"cq_all"}, false);
+  std::vector<std::string> callees;
+  ic_api.from_wire(CandidTypeVecPrincipal{&callees});
+  std::vector<IC_CallResult<IC_CallReply>> results =
+      co_await IC_CallAll(greet_q_calls(callees));
   std::vector<std::string> out;
   for (IC_CallResult<IC_CallReply> &r : results)
     out.push_back(outcome(r));
   ic_api.to_wire(CandidTypeVecText{out});
 }
 void cq_all() { cq_all_async(); }
+
+// The same, but the last call sends cycles, which a composite query can't:
+// '(vec {a; b})' -> trap, with none of the calls made
+IC_Async cq_all_cycles_async() {
+  IC_API ic_api(CanisterCompositeQuery{"cq_all_cycles"}, false);
+  std::vector<std::string> callees;
+  ic_api.from_wire(CandidTypeVecPrincipal{&callees});
+  std::vector<IC_Call> calls = greet_q_calls(callees);
+  if (!calls.empty()) calls.back().with_cycles(1'000);
+  (void)co_await IC_CallAll(calls);
+  ic_api.to_wire();
+}
+void cq_all_cycles() { cq_all_cycles_async(); }
 
 // A composite query calling an update method is rejected:
 // '(callee)' -> '("rej:<code>")'

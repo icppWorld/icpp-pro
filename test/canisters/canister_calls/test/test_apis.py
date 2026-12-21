@@ -259,6 +259,18 @@ def test__cq_all(network: str) -> None:
     )
 
 
+def test__cq_all_cycles(network: str) -> None:
+    # The last of several calls can't be made: the composite query traps
+    a, b = (principal(network, f"canister_{x}") for x in "ab")
+    response = call(
+        network,
+        "canister_a",
+        "cq_all_cycles",
+        f'(vec {{principal "{a}"; principal "{b}"}})',
+    )
+    assert "a composite query can't send cycles" in response, response
+
+
 def test__cq_call_update(network: str) -> None:
     # A composite query can only call query and composite query methods
     b = principal(network, "canister_b")

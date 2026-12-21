@@ -55,11 +55,11 @@ int MockIC::run_test(const std::string &test_name, void (*api_callback)(),
                      const std::string &candid_out_expected,
                      const bool silent_on_trap, const std::string &caller) {
   // Assert the candid_out_expected, which is a string in "hex" format
-  return run_test_checked(test_name, api_callback, candid_in, silent_on_trap,
-                          caller, [&]() {
-                            return candid_out_expected.empty() ||
-                                   assert_candid_out(candid_out_expected) == 0;
-                          });
+  return run_test_checked(
+      test_name, api_callback, candid_in, silent_on_trap, caller, [&]() {
+        return candid_out_expected.empty() ||
+               (reply_sent() && assert_candid_out(candid_out_expected) == 0);
+      });
 }
 
 int MockIC::run_test_checked(const std::string &test_name,
@@ -117,7 +117,10 @@ int MockIC::run_test(const std::string &test_name, void (*api_callback)(),
   int result = run_test(test_name, api_callback, candid_in, candid_out_expected,
                         silent_on_trap, caller);
   if (candid_out) {
-    *candid_out = m_B_out.as_hex_string();
+    // Only a reply that was sent, not data the call appended and kept
+    const CallContext &root = m_contexts[m_root_context];
+    *candid_out =
+        root.done && !root.rejected ? m_B_out.as_hex_string() : std::string{};
   }
 
   return result;
@@ -252,6 +255,21 @@ std::string didc_types(const std::string &did_path, const std::string &method) {
 }
 } // namespace
 
+bool MockIC::reply_sent() {
+  const CallContext &root = m_contexts[m_root_context];
+  if (root.rejected) {
+    std::cout << "The call was rejected"
+              << (root.reject_message.empty() ? "" : ": " + root.reject_message)
+              << "\n";
+    return false;
+  }
+  if (!root.done) {
+    std::cout << "The call did not reply\n";
+    return false;
+  }
+  return true;
+}
+
 int MockIC::count_failure() {
   ++m_tests_failed;
   if (m_exit_on_fail) {
@@ -294,22 +312,9 @@ int MockIC::run_test_text(const std::string &test_name, void (*api_callback)(),
   if (encode_text_arg(test_name, did_path, method, arg_text, &candid_in)) {
     result = run_test_checked(
         test_name, api_callback, candid_in, silent_on_trap, caller, [&]() {
-          // Only a reply the canister sent, not data it appended and kept
-          CallContext &root = m_contexts[m_root_context];
-          if (root.rejected) {
-            std::cout << "The call was rejected"
-                      << (root.reject_message.empty()
-                              ? ""
-                              : ": " + root.reject_message)
-                      << "\n";
-            return false;
-          }
-          if (!root.done) {
-            std::cout << "The call did not reply\n";
-            return false;
-          }
+          if (!reply_sent()) return false;
           decoded = run_didc("decode " + didc_types(did_path, method),
-                             root.reply.as_hex_string());
+                             m_contexts[m_root_context].reply.as_hex_string());
           if (expected.empty() ||
               squeeze_spaces(decoded).find(expected) != std::string::npos) {
             return true;

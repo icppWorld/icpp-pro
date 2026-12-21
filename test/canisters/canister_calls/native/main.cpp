@@ -537,6 +537,16 @@ int main() {
     decode(out_hex, args);
     check(out == std::vector<std::string>{"ok:Hello, C++!", "ok:Hello, C++!"},
           "cq_all self: both calls replied");
+
+    // The second call can't be made: the query traps, and the first call must
+    // not stay queued. Its callback would use the freed state of the co_await,
+    // which AddressSanitizer reports in the drain
+    mockIC.run_trap_test("cq_all_cycles self", cq_all_cycles,
+                         in_bytes.as_hex_string(), silent_on_trap, my_principal,
+                         "a composite query can't send cycles");
+    size_t queued = mockIC.pending_calls();
+    mockIC.drain();
+    check(queued == 0, "cq_all_cycles self: no call queued");
   }
   // A composite query can't call an update method, and an update can't call
   // a composite query

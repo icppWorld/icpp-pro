@@ -40,6 +40,7 @@ service : {
   "cq_name" : () -> (text) composite_query;
   "cq_greet" : (principal, text) -> (text) composite_query;
   "cq_all" : (vec principal) -> (vec text) composite_query;
+  "cq_all_cycles" : (vec principal) -> () composite_query;
   "cq_call_update" : (principal) -> (text) composite_query;
   "call_cq" : (principal) -> (text);
   "cq_in_callback" : (principal, text) -> (text) composite_query;

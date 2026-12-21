@@ -2191,6 +2191,30 @@ int main() {
                        native_appends_and_replies, did_path,
                        "roundtrip_no_arguments", "()", "()", silent_on_trap,
                        my_principal);
+  // The same, for the hex tests "(hex, no reply)" and "(hex, rejected)"
+  mockIC.run_test("roundtrip_no_arguments (hex, appends and replies)",
+                  native_appends_and_replies, "4449444c0000", "4449444c0000",
+                  silent_on_trap, my_principal);
+  // An empty expected reply checks nothing in hex, also not that it was sent.
+  // candid_out gets only a reply that was sent
+  std::string hex_reply;
+  mockIC.run_test("roundtrip_no_arguments (hex, reply in candid_out)",
+                  native_appends_and_replies, "4449444c0000", "",
+                  silent_on_trap, my_principal, &hex_reply);
+  if (hex_reply != "4449444c0000") {
+    std::cout << "ERROR: run_test gave the reply: " << hex_reply << "\n";
+    return 1;
+  }
+  for (auto method : {native_appends_no_reply, native_rejects}) {
+    hex_reply = "stale";
+    mockIC.run_test("roundtrip_no_arguments (hex, no reply, not checked)",
+                    method, "4449444c0000", "", silent_on_trap, my_principal,
+                    &hex_reply);
+    if (!hex_reply.empty()) {
+      std::cout << "ERROR: run_test left candid_out at: " << hex_reply << "\n";
+      return 1;
+    }
+  }
   // A part of the reply, with other white space than didc prints
   std::string reply;
   mockIC.run_test_text(
@@ -2265,12 +2289,19 @@ int main() {
   failed += failing.run_test_text(
       "roundtrip_no_arguments (rejected)", native_rejects, did_path,
       "roundtrip_no_arguments", "()", "()", silent_on_trap, my_principal);
-  if (failed != 8 || failing.test_summary() != 1) {
-    std::cout << "ERROR: " << 8 - failed
-              << " of the 8 tests that must fail passed\n";
+  // The same two in hex: the expected reply was appended, but never sent
+  failed += failing.run_test("roundtrip_no_arguments (hex, no reply)",
+                             native_appends_no_reply, "4449444c0000",
+                             "4449444c0000", silent_on_trap, my_principal);
+  failed += failing.run_test("roundtrip_no_arguments (hex, rejected)",
+                             native_rejects, "4449444c0000", "4449444c0000",
+                             silent_on_trap, my_principal);
+  if (failed != 10 || failing.test_summary() != 1) {
+    std::cout << "ERROR: " << 10 - failed
+              << " of the 10 tests that must fail passed\n";
     return 1;
   }
-  std::cout << "\nThe 8 tests that must fail failed.\n";
+  std::cout << "\nThe 10 tests that must fail failed.\n";
 
   // returns 1 if any tests failed
   return result;

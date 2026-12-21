@@ -30,7 +30,8 @@
 // parameters and of the locals in scope at the co_await, and keeps their state
 // changes. Such a destructor can't make calls or reply, and if it traps, its
 // changes are rolled back. A time-to-live as well covers a failed cleanup, but
-// only where a second call may run while the first can still continue.
+// only where a second call may run while the first can still continue; the
+// destructor then must clear only the entry its own call made.
 //
 // The mechanics follow the Rust CDK (ic-cdk): one callback function for both
 // reply and reject, with the call state as its env, and a cleanup callback

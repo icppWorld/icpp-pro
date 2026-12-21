@@ -226,7 +226,8 @@ public:
                const std::string &caller = "");
 
   // The same. *candid_out gets the reply in hex, or is empty when the call did
-  // not reply.
+  // not reply. A call that replied and then trapped fails the test, and
+  // *candid_out may still hold that reply.
   int run_test(const std::string &test_name, void (*api_callback)(),
                const std::string &candid_in,
                const std::string &candid_out_expected,

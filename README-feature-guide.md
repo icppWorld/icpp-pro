@@ -23,7 +23,11 @@ All repos are cloned as siblings, per the contributors guide:
 | `llama_cpp_canister`   | llama.cpp as a C++ canister               | PyPI `icpp-pro==X.Y.Z` in `requirements.txt` AND `docker/docker-compose.yml`; wasm-hash sensitive; test identity `llama-cpp-testing` |
 
 `make check-sibling-pins` verifies the version and linter pins across all of
-them — run it whenever in doubt.
+them but icpp-docs, which has none, and icpp-pro's `icpp-binaryen` pin, for
+which it needs a clone of icpp-binaryen next to the others. Run it whenever in
+doubt. It fetches the sibling clones and reads their `origin/main`, whatever
+branch they are on, so a sibling's pin bump counts once it has merged; icpp-pro
+and icpp-candid are read from your working tree.
 
 ## The backward-compatibility rule
 
@@ -120,29 +124,22 @@ follow the existing header conventions; C++17-compatible.
 
 ## Ceremony 3 — Test (icpp-pro)
 
-Test through CI: push the branch and wait on its runs. Every compile (native
-or wasm, even of one canister) and every test run happens there, because the
-maintainer's laptop is old and easily overloaded. Locally run only edits,
-`git`/`gh` and checks that take seconds:
+Before each push, run the static checks and the tests of the canisters you
+touched:
 
 ```bash
 conda activate icpp-pro
 make all-static                  # clang-format + black + pylint + mypy
-```
-
-The canister builds and tests are among the commands CI runs; run one
-locally only to debug, and only with the maintainer's yes:
-
-```bash
 make install-didc                # once: the native tests in Candid text run didc
 # targeted, for the canisters you touched:
-(cd test/canisters/<canister> && icpp build-native && icpp run-native)
-(cd test/canisters/<canister> && icpp build-wasm)
+# every native config of the canister, built and run:
+python -m scripts.all_canister_native --max-gb 0.5 --canister <canister>
+# builds the wasm, deploys it to a local network and runs its pytest:
+make all-canister-deploy-local-pytest CANISTERS=<canister>
 ```
 
-The full suite (`make all-tests`) runs in CI, not on the laptop: it builds and
-deploys every test canister, which loads the machine for half an hour. CI runs
-on every push to a PR that changes code (`src/`, `test/`, the Makefile, ...):
+The full suite (`make all-tests`) builds and deploys every test canister, which
+takes about half an hour; CI runs it for you. CI runs on every push to a PR that changes code (`src/`, `test/`, the Makefile, ...):
 `all-tests` on Python 3.14 for each OS (on Intel macOS with only greet
 deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 
@@ -150,9 +147,8 @@ deployed), `smoke-tests` on 3.11-3.13. CI (mac + ubuntu matrix) must be green.
 `upgrade` job of `cicd-ubuntu`, one leg per canister below, in parallel. A
 break shows up in the PR that causes it, and the release needs no local run.
 An icpp-candid change is tested once icpp-pro's CI runs on its branch of the
-same name (README.md, Contributing). Debug a red leg from its CI log; only
-with the maintainer's yes, run its failing Makefile targets locally one at a
-time (named below; a leg can run two).
+same name (README.md, Contributing). To debug a red leg locally, run its
+failing Makefile targets one at a time (named below; a leg can run two).
 
 It upgrades two canisters, `canister_upgrade` twice:
 
@@ -176,7 +172,7 @@ has a `test/test_after_upgrade.py` and runs those tests. Options:
 
 For changes to IC_API / core headers, the same gate can run against the
 heaviest downstream consumer. It builds and deploys llama_cpp_canister twice,
-so run it only with the maintainer's OK, and never next to another heavy run:
+so never run it next to another heavy run:
 
 ```bash
 make upgrade-test-llama
@@ -190,11 +186,10 @@ path.
 
 ## Ceremony 4 — Verify siblings (in CI)
 
-The sibling repos are verified in CI by `.github/workflows/siblings-verify.yml`,
-never on a laptop. Locally, the legs together start dozens of clang processes
-and a local network per demo canister; on 2026-11-28 that crashed the
-maintainer's laptop twice. Each leg runs on its own runner, in parallel, so the
-check takes as long as its slowest leg (~30 min, the demos):
+The sibling repos are verified in CI by `.github/workflows/siblings-verify.yml`:
+the legs together start dozens of clang processes and a local network per demo
+canister, too heavy for one machine. Each leg runs on its own runner, in
+parallel, so the check takes as long as its slowest leg (~30 min, the demos):
 
 | Leg   | Runs                                                                                   |
 |-------|----------------------------------------------------------------------------------------|
@@ -235,9 +230,8 @@ their own workflows accept the refs (`workflow_call`).
   from PyPI at the version its `docker-compose.yml` pins, so it can only test a
   published release: it is part of llama_cpp_canister's own release process,
   after its pin bump.
-- **Locally,** only with the maintainer's yes, run at most one sibling at a
-  time, at low parallelism, and only when a CI log does not explain a
-  failure: e.g.
+- **Locally,** run at most one sibling at a time, at low parallelism, and only
+  when a CI log does not explain a failure: e.g.
   `make siblings-verify-docs` (seconds), or one demo canister by hand. Never
   `make siblings-verify-api` or `siblings-verify-full` as a whole.
 

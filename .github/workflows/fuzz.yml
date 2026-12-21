@@ -5,7 +5,8 @@ name: fuzz
 #   gh workflow run fuzz.yml --ref main -f seconds=3600
 #
 # Fuzzes icpp-candid's decoder & encoder under ASan & UBSan (scripts/fuzz.py).
-# cicd-ubuntu.yml runs the same fuzzers for a minute per target on every push.
+# cicd-ubuntu.yml runs the same fuzzers for a minute per target on every push
+# that changes code.
 
 on:
   workflow_dispatch:

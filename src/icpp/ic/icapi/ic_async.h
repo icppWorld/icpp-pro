@@ -249,9 +249,11 @@ class IC_Async {
 public:
   struct promise_type;
 #if !defined(__wasm__)
-  // Drop the IC_Async at once, as greet() above does: the Mock IC raises a
-  // trap before the coroutine's first co_await when the IC_Async is destroyed.
-  // Kept in a variable or a container, the trap would come late, or not at all.
+  // Drop the IC_Async at once, as `void greet() { greet_async(); }` does. The
+  // Mock IC holds back a trap that happens before the coroutine first suspends
+  // on a call or a yield (also one after a co_await on an IC_Task that makes no
+  // call), and raises it when the IC_Async is destroyed. Kept in a variable or
+  // a container, the trap would come late, or not at all.
   ~IC_Async() noexcept(false);
 #endif
 };

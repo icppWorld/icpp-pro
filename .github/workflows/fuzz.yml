@@ -76,7 +76,9 @@ jobs:
           sudo apt-get update
           make install-python
           make install-clang-ubuntu
-          sudo apt-get install -y libclang-rt-$(cat version_clang.txt)-dev age
+          sudo apt-get install -y libclang-rt-$(cat version_clang.txt)-dev
+          # The age of apt is too old for the key in test/fuzz/crash-recipients.txt
+          conda install -y --freeze-installed -c conda-forge "age>=1.3"
 
       # The release notes state what was fuzzed
       - name: versions

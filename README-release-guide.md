@@ -247,7 +247,8 @@ CI's logs and artifacts are public, so `cicd-ubuntu` and `fuzz` show only which
 target crashed. The crashing input and the sanitizer output are in the run's
 `fuzz-crashes` artifact, encrypted with [age](https://age-encryption.org) to the
 public key in `test/fuzz/crash-recipients.txt`. Only the maintainer has the
-private key, and opens the crash on their own machine, outside the repo:
+private key, and opens the crash on their own machine, outside the repo, with
+age 1.3 or later:
 
 ```bash
 d=$(mktemp -d) && gh run download <run id> -R icppWorld/icpp-pro -n fuzz-crashes -D "$d" && for f in "$d"/*.age; do age --decrypt --identity <private key file> "$f" | tar -xz -C "$d"; done; ls "$d"/*/

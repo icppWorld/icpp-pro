@@ -27,7 +27,7 @@
 
 #include "../src/my_canister.h"
 
-// The weak default canister_pre_upgrade of ic_timers.cpp
+// The weak default canister_pre_upgrade of ic_api.cpp
 void icpp_default_pre_upgrade() WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
 
 namespace {

@@ -37,7 +37,7 @@ SYSTEM_FUNCTIONS = (
 )
 # The system functions the link exports with -Wl,--export-if-defined. Not the
 # timer, which it always exports, and not canister_pre_upgrade: the weak default
-# of ic_timers.cpp, which every canister links, exports itself
+# of ic_api.cpp, which every canister links, exports itself
 EXPORT_IF_DEFINED = tuple(
     n
     for n in SYSTEM_FUNCTIONS

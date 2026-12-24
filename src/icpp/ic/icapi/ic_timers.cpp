@@ -2,13 +2,13 @@
 
 #include <cstdint>
 #include <limits>
-#include <string>
 #include <utility>
 #include <vector>
 
 #include "current_entry.h"
 #include "ic0.h"
 #include "ic_api.h"
+#include "self_call.h"
 
 namespace {
 // Saturating uint64_t addition. Used everywhere we add a delay/period to a
@@ -19,13 +19,6 @@ namespace {
 inline uint64_t saturating_add_u64(uint64_t a, uint64_t b) {
   uint64_t max = std::numeric_limits<uint64_t>::max();
   return (b > max - a) ? max : a + b;
-}
-
-std::vector<uint8_t> canister_self() {
-  std::vector<uint8_t> bytes(ic0_canister_self_size());
-  ic0_canister_self_copy(reinterpret_cast<uintptr_t>(bytes.data()), 0,
-                         (uint32_t)bytes.size());
-  return bytes;
 }
 } // namespace
 
@@ -42,7 +35,8 @@ extern "C" void icpp_timer_callback(uintptr_t env) {
   // that did trap while a stop began then fires once more after a restart,
   // which is better than losing one that never ran.
   constexpr uint32_t SYS_TRANSIENT = 2;
-  constexpr uint32_t RUNNING = 1;
+  constexpr uint32_t RUNNING =
+      static_cast<uint32_t>(IC_API::CanisterStatus::Running);
   uint32_t code = ic0_msg_reject_code();
   IcTimers::instance().call_done(
       id,
@@ -50,15 +44,10 @@ extern "C" void icpp_timer_callback(uintptr_t env) {
 }
 
 void icpp_timer() {
-  std::vector<uint8_t> caller(ic0_msg_caller_size());
-  ic0_msg_caller_copy(reinterpret_cast<uintptr_t>(caller.data()), 0,
-                      (uint32_t)caller.size());
+  if (reject_unless_self("__icpp_timer")) return;
   uint64_t id{0};
-  if (caller != canister_self() || ic0_msg_arg_data_size() != sizeof(id)) {
-    std::string message = "__icpp_timer: only the canister itself may call it";
-    ic0_msg_reject(reinterpret_cast<uintptr_t>(message.data()),
-                   (uint32_t)message.size());
-    return;
+  if (ic0_msg_arg_data_size() != sizeof(id)) {
+    IC_API::trap("__icpp_timer: the argument is not a timer id");
   }
   ic0_msg_arg_data_copy(reinterpret_cast<uintptr_t>(&id), 0, sizeof(id));
   {
@@ -66,20 +55,7 @@ void icpp_timer() {
     IC_API ic_api(CanisterGlobalTimer{"canister_global_timer"}, false);
     IcTimers::instance().run_called(id);
   }
-  const uint8_t reply[] = {'D', 'I', 'D', 'L', 0, 0};
-  ic0_msg_reply_data_append(reinterpret_cast<uintptr_t>(reply), sizeof(reply));
-  ic0_msg_reply();
-}
-
-// A canister refuses to upgrade while its calls are in flight, those of its
-// timers included: their callbacks would run against the new code.
-// Weak: a canister_pre_upgrade of the canister itself takes precedence, and
-// its IC_API(CanisterPreUpgrade{...}) runs the same check.
-// Defined here, because this file is linked into every canister.
-__attribute__((weak)) void icpp_default_pre_upgrade()
-    WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
-__attribute__((weak)) void icpp_default_pre_upgrade() {
-  icpp_check_no_calls_in_flight();
+  reply_empty();
 }
 
 IcTimers &IcTimers::instance() {
@@ -120,6 +96,7 @@ bool IcTimers::cancel(uint64_t id) {
   if (sit == m_by_id.end()) return false;
   if (sit->second.indexed) m_by_deadline.erase(sit->second.it);
   m_by_id.erase(sit);
+  m_waiting.erase(id);
   arm_next();
   return true;
 }
@@ -156,7 +133,7 @@ void IcTimers::index_at(Stored &stored, uint64_t at_ns) {
 // a one-shot must neither get lost nor run twice.
 bool IcTimers::call_timer(uint64_t id) {
   static constexpr char method[] = "__icpp_timer";
-  std::vector<uint8_t> self = canister_self();
+  std::vector<uint8_t> self = canister_self_bytes();
   uint64_t *p_id = new uint64_t(id);
   uintptr_t fun = reinterpret_cast<uintptr_t>(&icpp_timer_callback);
   uintptr_t env = reinterpret_cast<uintptr_t>(p_id);
@@ -182,12 +159,18 @@ void IcTimers::run_called(uint64_t id) {
 void IcTimers::run(uint64_t id) {
   auto sit = m_by_id.find(id);
   if (sit == m_by_id.end()) return;
-  auto cb = sit->second.entry.cb; // copy, in case cb mutates m_by_id
-  // A one-shot is erased BEFORE its cb runs, so a cb that calls
-  // cancel(its-own-id) or set_timer() observes a consistent registry state
-  // ("I'm no longer registered, anything I add now is fresh").
-  if (sit->second.entry.period_ns == 0) m_by_id.erase(sit);
-  cb();
+  Entry &entry = sit->second.entry;
+  if (entry.period_ns == 0) {
+    // A one-shot is erased BEFORE its cb runs, so a cb that calls
+    // cancel(its-own-id) or set_timer() observes a consistent registry state
+    // ("I'm no longer registered, anything I add now is fresh").
+    auto cb = std::move(entry.cb);
+    m_by_id.erase(sit);
+    cb();
+  } else {
+    auto cb = entry.cb; // copy, in case cb mutates m_by_id
+    cb();
+  }
 }
 
 void IcTimers::call_done(uint64_t id, bool never_ran) {
@@ -203,12 +186,14 @@ void IcTimers::call_done(uint64_t id, bool never_ran) {
     }
   }
 
-  // There is room for another call now
-  for (uint64_t waiting : std::exchange(m_waiting, {})) {
-    auto wit = m_by_id.find(waiting);
-    if (wit == m_by_id.end() || !wit->second.waiting) continue;
-    wit->second.waiting = false;
-    index_at(wit->second, wit->second.entry.deadline_ns);
+  // There is room for another call now, so one waiting timer need not wait for
+  // its retry
+  if (!m_waiting.empty()) {
+    auto wit = m_by_id.find(*m_waiting.begin());
+    m_waiting.erase(m_waiting.begin());
+    if (wit != m_by_id.end()) {
+      index_at(wit->second, wit->second.entry.deadline_ns);
+    }
   }
   arm_next();
 }
@@ -253,7 +238,7 @@ void IcTimers::dispatch_due(uint64_t now_ns) {
     if (!sit->second.call_open) {
       to_run.push_back({id, sit->second.entry.deadline_ns});
     }
-    sit->second.waiting = false;
+    m_waiting.erase(id);
 
     if (sit->second.entry.period_ns > 0) {
       uint64_t pivot = sit->second.entry.deadline_ns;
@@ -271,9 +256,8 @@ void IcTimers::dispatch_due(uint64_t now_ns) {
               ? std::numeric_limits<uint64_t>::max()
               : period * advance;
       uint64_t next = saturating_add_u64(pivot, increment);
-      m_by_deadline.erase(it);
       sit->second.entry.deadline_ns = next;
-      sit->second.it = m_by_deadline.insert({next, id});
+      index_at(sit->second, next);
     } else {
       // One-shot: remove from the deadline index now (so the next gather
       // iteration sees the next entry), but keep it in m_by_id so that
@@ -310,9 +294,8 @@ void IcTimers::dispatch_due(uint64_t now_ns) {
     }
     // Due again later, with the deadline it had
     sit->second.entry.deadline_ns = due.deadline_ns;
-    sit->second.waiting = true;
     index_at(sit->second, saturating_add_u64(now_ns, RETRY_DELAY_NS));
-    m_waiting.push_back(due.id);
+    m_waiting.insert(due.id);
   }
 
   arm_next();

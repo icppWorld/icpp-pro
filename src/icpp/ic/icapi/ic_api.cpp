@@ -174,6 +174,18 @@ void icpp_check_no_calls_in_flight() {
   }
 }
 
+// A canister refuses to upgrade while its calls are in flight, those of its
+// timers included: their callbacks would run against the new code.
+// Weak: a canister_pre_upgrade of the canister itself takes precedence, and
+// its IC_API(CanisterPreUpgrade{...}) runs the same check.
+// Defined here, because this file is linked into every canister: the timer
+// dispatcher needs it.
+__attribute__((weak)) void icpp_default_pre_upgrade()
+    WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
+__attribute__((weak)) void icpp_default_pre_upgrade() {
+  icpp_check_no_calls_in_flight();
+}
+
 void IC_API::debug_print(const char *message) {
 
   // https:

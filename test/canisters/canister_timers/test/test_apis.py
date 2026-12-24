@@ -39,6 +39,17 @@ def _parse_bool(response: str) -> bool:
     return m.group(1) == "true"
 
 
+def _get_count(network: str, method: str) -> int:
+    return _parse_nat64(
+        call_canister_api(
+            icp_yaml_path=ICP_YAML_PATH,
+            canister_name=CANISTER_NAME,
+            canister_method=method,
+            network=network,
+        )
+    )
+
+
 def _poll_count(
     network: str,
     method: str,
@@ -56,14 +67,7 @@ def _poll_count(
     deadline = time.time() + timeout_s
     count = 0
     while time.time() < deadline:
-        count = _parse_nat64(
-            call_canister_api(
-                icp_yaml_path=ICP_YAML_PATH,
-                canister_name=CANISTER_NAME,
-                canister_method=method,
-                network=network,
-            )
-        )
+        count = _get_count(network, method)
         if predicate(count):
             return count
         time.sleep(interval_s)
@@ -239,7 +243,7 @@ def test__trapping_callback_does_not_stop_the_other_timers(
     # The trapped one-shot is dropped: only the recurring timer is left
     timers = _poll_count(network, "get_timer_count", lambda c: c == 1)
     assert timers == 1, f"the trapped one-shot is still registered ({timers})"
-    dropped_at = _poll_count(network, "get_recurring_count", lambda c: c >= 0)
+    dropped_at = _get_count(network, "get_recurring_count")
     count = _poll_count(
         network, "get_recurring_count", lambda c: c >= dropped_at + 3, timeout_s=20.0
     )
@@ -247,7 +251,7 @@ def test__trapping_callback_does_not_stop_the_other_timers(
 
     # A recurring timer that always traps, next to it, stays registered
     _start(network, "start_trapping_recurring", "(1_000_000_000 : nat64)")
-    count = _poll_count(network, "get_recurring_count", lambda c: c >= 0)
+    count = _get_count(network, "get_recurring_count")
     later = _poll_count(
         network, "get_recurring_count", lambda c: c >= count + 4, timeout_s=20.0
     )

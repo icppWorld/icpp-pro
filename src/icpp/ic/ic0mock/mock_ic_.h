@@ -125,9 +125,9 @@ public:
   // name, a call to another canister gets the response set with expect_call,
   // and the response runs the caller's callback. Unlike the IC, the Mock IC
   // does not roll back the state changes of a trapped message. It does drop
-  // the calls that message made, and the reply or reject it sent, as the IC
-  // does. Like the IC, it traps on a second reply or reject, and on reply data
-  // that is appended after one.
+  // the calls that message made, the reply or reject it sent, and its changes
+  // of the cycles, as the IC does. Like the IC, it traps on a second reply or
+  // reject, and on reply data that is appended after one.
   // A trap after a co_await counts as a trap, also when another coroutine of
   // the same call replies later: it fails run_test, and passes run_trap_test.
 
@@ -334,6 +334,8 @@ private:
     std::optional<uint32_t> timeout_seconds;
     size_t origin{0};             // the call context that made the call
     bool origin_composite{false}; // made from a composite query
+    // A oneway call has none
+    bool has_callback() const { return fun != 0 && fun != 0xFFFFFFFF; }
   };
   // A call context: the root one of a test, or one per delivered call
   struct CallContext {

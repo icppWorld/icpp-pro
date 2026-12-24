@@ -25,8 +25,8 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <set>
 #include <unordered_map>
-#include <vector>
 
 #include "wasm_symbol.h"
 
@@ -116,7 +116,6 @@ private:
     // into it
     bool indexed{true};
     bool call_open{false}; // __icpp_timer was called, without a response yet
-    bool waiting{false};   // its call could not be made: see RETRY_DELAY_NS
   };
 
   uint64_t insert(uint64_t deadline_ns, uint64_t period_ns,
@@ -131,5 +130,6 @@ private:
   std::unordered_map<uint64_t, Stored> m_by_id;
   uint64_t m_next_id{1};
   uint64_t m_armed_deadline{0};
-  std::vector<uint64_t> m_waiting; // may hold timers that no longer wait
+  // The timers whose call could not be made: see RETRY_DELAY_NS
+  std::set<uint64_t> m_waiting;
 };

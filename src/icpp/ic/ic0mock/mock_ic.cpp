@@ -442,7 +442,6 @@ void MockIC::start_message(const std::string &test_name,
   m_B_out.clear();
   m_B_in.store_hex_string(candid_in);
   m_caller = CandidTypePrincipal(caller);
-  m_canister_self = CandidTypePrincipal(std::string(MOCKIC_CANISTER_SELF));
   start_root_context(test_name, reset);
 }
 
@@ -553,6 +552,8 @@ void MockIC::run_message(const std::function<void()> &message) {
   const size_t events = m_events.size();
   const size_t context = m_current_context;
   const bool was_done = m_contexts[context].done;
+  const __uint128_t balance = m_cycles_balance;
+  const __uint128_t cycles_available = m_msg_cycles_available;
   m_in_message = true;
   try {
     message();
@@ -561,18 +562,19 @@ void MockIC::run_message(const std::function<void()> &message) {
     m_in_message = false;
     // The coroutine that made a dropped call never resumes: its frame leaks,
     // where the IC restores the heap
-    constexpr uintptr_t ONEWAY_FUN = 0xFFFFFFFF;
     for (size_t i = calls; i < m_calls.size(); ++i) {
       const PendingCall &call = m_calls[i];
-      m_cycles_balance += call.cycles;
       m_contexts[context].outstanding--;
       // IC_API::calls_in_flight counts the calls that have a callback
-      if (call.fun != 0 && call.fun != ONEWAY_FUN && !call.origin_composite) {
+      if (call.has_callback() && !call.origin_composite) {
         add_calls_in_flight(-1);
       }
     }
     m_calls.erase(m_calls.begin() + (std::ptrdiff_t)calls, m_calls.end());
     m_events.erase(m_events.begin() + (std::ptrdiff_t)events, m_events.end());
+    // The cycles sent along with the calls, accepted or burned
+    m_cycles_balance = balance;
+    m_msg_cycles_available = cycles_available;
     CallContext &ctx = m_contexts[context];
     if (!was_done && ctx.done) {
       ctx.done = false;
@@ -881,9 +883,7 @@ void MockIC::deliver_response(const Event &event) {
   m_contexts[origin].outstanding--;
   m_cycles_balance += event.refund;
 
-  // A oneway call has no callback
-  constexpr uintptr_t ONEWAY_FUN = 0xFFFFFFFF;
-  if (call.fun == 0 || call.fun == ONEWAY_FUN) return;
+  if (!call.has_callback()) return;
 
   SavedMessage saved{m_B_in,
                      m_B_out,

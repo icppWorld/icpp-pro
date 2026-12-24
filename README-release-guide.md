@@ -366,11 +366,13 @@ project, the first public push of a fix, and each publication of an advisory.
    the fix still needs a public pull request, in neutral words. A regression
    test shows how to attack, so push nothing to a public repository, no branch,
    CI run or pull request, until the reviews are clean and the release can
-   follow right after the merge. A fix in icpp-candid has its test in icpp-pro:
-   hold back both, then push both branches together, as for any change of the
-   two. Put `@coderabbitai ignore` in the pull request's description when you
-   open it, so that CodeRabbit does not describe the flaw; it merges on the
-   other reviews.
+   follow right after the merge. Make the fix the last change of its release:
+   before you push it, merge everything else that the release ships, and finish
+   the reviews and scans that can run on a local branch. A fix in icpp-candid
+   has its test in icpp-pro: hold back both, then push both branches together,
+   as for any change of the two. Put `@coderabbitai ignore` in the pull
+   request's description when you open it, so that CodeRabbit does not describe
+   the flaw; it merges on the other reviews.
 4. **Release it.** Follow this guide as for any release, but do not ask
    CodeRabbit for the full review of the review PRs. Both packages get the new
    version, also when only one had the flaw.

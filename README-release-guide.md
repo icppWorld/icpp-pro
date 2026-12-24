@@ -125,7 +125,9 @@ gh pr comment <PR number> --body "@coderabbitai full review"
 
 The PR is a draft into a branch other than `main`, so CodeRabbit skips it
 unless asked: the last command asks it, once. Like every CodeRabbit review it
-does not block: when it is rate-limited, the release goes on without it.
+does not block: when it is rate-limited, the release goes on without it. Leave
+that command out when the release fixes a vulnerability whose advisory is not
+published yet.
 Then, on each review PR:
 
 - Ask the maintainer to run `/code-review ultra <PR number>`: it is billed, and
@@ -145,7 +147,8 @@ Then, on each review PR:
 
 Fix their findings like any other review's: on a feature branch, through a PR
 that merges before the release; then re-run the gates on the new commits, as
-said above.
+said above. A vulnerability in a released version goes through
+[Security vulnerabilities](#security-vulnerabilities) instead.
 
 After the release, close each review PR and delete its base branch. Do not use
 `gh pr close --delete-branch` here: the PR's head branch is `main`.
@@ -230,11 +233,15 @@ It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
 of that name, and fails when that tag does not exist. To fuzz another
 icpp-candid ref, add `-f icpp-candid-ref=<ref>`.
 
-A crash blocks the release. Download the input from the run's `fuzz-crashes`
-artifact, fix the bug in icpp-candid and keep the input in
-`test/fuzz/regressions/`. Put the run length, the result and the two commits
-printed by the run's `versions` step in the release notes. When the run was
-skipped, say so there, with the reason.
+A crash blocks the release. First check, at once because the run is public,
+whether the last release crashes on the input too. If it does and the crash is a
+vulnerability, download the input, delete the run
+(`gh run delete <run id> -R icppWorld/icpp-pro`) and follow
+[Security vulnerabilities](#security-vulnerabilities) instead of the rest of
+this paragraph. Download the input from the run's `fuzz-crashes` artifact, fix
+the bug in icpp-candid and keep the input in `test/fuzz/regressions/`. Put the
+run length, the result and the two commits printed by the run's `versions` step
+in the release notes. When the run was skipped, say so there, with the reason.
 
 ## Tag & publish
 
@@ -316,6 +323,74 @@ On GitHub: each repo needs an environment named `pypi`. It scopes the OIDC claim
 and its required reviewer (`icppWorld`) approves each publish: the release run
 waits at the `publish` job until the reviewer approves it, under "Review
 deployments" on the run's page.
+
+## Security vulnerabilities
+
+A flaw in a **released** version that lets someone do what they should not gets
+a GitHub security advisory and a CVE, however it was found: by a review, a scan,
+a test, a user or a report through [SECURITY.md](SECURITY.md). A flaw that was
+never in a release, hardening without a real attack, and what SECURITY.md leaves
+out get none.
+
+Until the advisory is published, the flaw stays private: no pull request, commit
+message, branch name, issue, release note or public comment says what it is or
+how to use it. Where a pull request lists what its reviews found, leave it out
+and record it in the draft advisory. If it becomes public anyway, for instance
+in a bot's comment, release the fix and publish the advisory at once.
+
+An AI agent asks the maintainer before each CVE request, each report to another
+project, the first public push of a fix, and each publication of an advisory.
+
+1. **Confirm it.** Reproduce it on your own machine, not in public CI, and find
+   the first released version that has it. A published CVE cannot be taken back,
+   only marked as rejected. When a CI run found it, such as a fuzz crash in
+   `cicd-ubuntu` or `fuzz`, download the input, then delete the run: its log and
+   artifacts are public.
+2. **Draft the advisory** in the repository whose code is at fault, under
+   Security > Advisories > New draft security advisory: a flaw in the Candid
+   library goes to icpp-candid, any other to icpp-pro. One flaw gets one
+   advisory and one CVE. For a flaw in the Candid library, list both pip
+   packages as affected, icpp-candid and icpp-pro, because users install
+   icpp-pro. Fill in the affected versions, the severity (CVSS), the impact and
+   a workaround if there is one. Then click "Request CVE": the draft stays
+   private, and GitHub usually answers within 72 hours. Do not hold the fix or
+   its release for the answer. For a flaw in another project's code that we
+   ship, such as ic-wasi-polyfill or a library that icpp-candid vendors, report
+   it there in private instead of requesting a CVE: that project requests it,
+   and our advisory gives its number. Agree with that project when our fix may
+   go public; when it does not answer, the maintainer decides that, and who
+   requests the CVE. When it has no private channel, do not open a public issue:
+   the maintainer contacts its owner directly, and decides the same.
+3. **Fix it in private**, with a regression test: in local clones, or in the
+   temporary private fork that the advisory offers. CI does not run there, so
+   the fix still needs a public pull request, in neutral words. A regression
+   test shows how to attack, so push nothing to a public repository, no branch,
+   CI run or pull request, until the reviews are clean and the release can
+   follow right after the merge. Make the fix the last change of its release:
+   before you push it, merge everything else that the release ships, and finish
+   the reviews and scans that can run on a local branch. A fix in icpp-candid
+   has its test in icpp-pro: hold back both, then push both branches together,
+   as for any change of the two. Put `@coderabbitai ignore` in the pull
+   request's description when you open it, so that CodeRabbit does not describe
+   the flaw; it merges on the other reviews.
+4. **Release it.** Follow this guide as for any release, but do not ask
+   CodeRabbit for the full review of the review PRs. Both packages get the new
+   version, also when only one had the flaw.
+5. **Upgrade our own canisters** and hand the new version to llama_cpp_canister
+   and email-canister, as in [Follow up steps](#follow-up-steps). When the flaw
+   reaches their released canisters, say so in the handoff: each makes a fixed
+   release, and an advisory of its own that names the same CVE.
+6. **Publish the advisory** once our canisters are upgraded and, when the flaw
+   reaches llama_cpp_canister or email-canister, their fixed releases are out,
+   but no later than 14 days after the release of step 4: on that day, publish
+   it even when one of those upgrades or releases is not done yet, and say in it
+   which of the two canisters has no fixed release. Another project's flaw has
+   no such deadline: wait until that project has published it or agrees, or,
+   when it does not answer, until the maintainer decides. Set the fixed version
+   first, else users are told of the flaw with nothing to upgrade to. Tell users
+   to install the fixed version, and to rebuild and upgrade their canisters: a
+   new package alone does not fix a deployed canister. Then add the advisory's
+   link and its CVE to the release notes in icpp-docs.
 
 ## Follow up steps
 

@@ -9,3 +9,7 @@
 # Second push of PR #141 (docs and skills only): start the required checks again.
 # PR #144: the CLAUDE.md push changes only docs; start the required checks.
 # PR #148: the CodeRabbit fix changes only skills; start the required checks.
+# PR feature/security-policy changes only docs and skills; start the required checks.
+# PR #152: the CodeRabbit fix changes only docs; start the required checks.
+# PR #152: the second CodeRabbit fix changes only docs; start the required checks.
+# PR #152: who requests the CVE, changes only docs; start the required checks.

@@ -14,15 +14,23 @@ test/fuzz/regressions/ and replayed on every run.
     python -m scripts.fuzz replay              # every seed & regression, once
     python -m scripts.fuzz run --seconds 3600  # fuzz each target for an hour
 
+The logs and artifacts of our CI are public, so CI runs with --private: a
+target's output is held back until the target ends. When it crashed, or left an
+input that ran slowly, the log only says so, and the output and the inputs go
+into build-fuzz/encrypted/<target>.tar.gz.age, which only the maintainer can
+open (README-release-guide.md, "Open a crash that CI found").
+
 libFuzzer ships with LLVM's clang, but not with Apple's: on a Mac, install it
 with `brew install llvm`. Set FUZZ_CXX to use another compiler.
 """
 
 import argparse
+import io
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 from scripts.candid_compliance.generate import SUITE_PATH, parse
@@ -31,6 +39,9 @@ ROOT_PATH = Path(__file__).parent.parent
 FUZZ_PATH = ROOT_PATH / "test/fuzz"
 BUILD_PATH = ROOT_PATH / "build-fuzz"
 CANDID_PATH = ROOT_PATH / "icpp-candid/src/icpp_candid"
+
+# The public key that --private encrypts to
+RECIPIENTS_PATH = FUZZ_PATH / "crash-recipients.txt"
 
 # Each target, and how many values its first byte picks from
 TARGETS = {"fuzz_decoder": 9, "fuzz_typed_api": 6, "fuzz_encoder": 8}
@@ -115,7 +126,43 @@ def seeds() -> int:
     return len(blobs)
 
 
-def fuzz(target: str, extra: list[str]) -> int:
+def encrypt(data: bytes) -> bytes:
+    """Encrypt to the maintainer's public key, with https://age-encryption.org"""
+    return subprocess.run(
+        ["age", "--encrypt", "--recipients-file", str(RECIPIENTS_PATH)],
+        input=data,
+        stdout=subprocess.PIPE,
+        check=True,
+    ).stdout
+
+
+def run_private(target: str, cmd: list[str], env: dict[str, str]) -> int:
+    """Run a target, and keep what it found out of the public log"""
+    log = BUILD_PATH / "logs" / f"{target}.log"
+    log.parent.mkdir(exist_ok=True)
+    with log.open("wb") as f:
+        returncode = subprocess.run(
+            cmd, check=False, env=env, stdout=f, stderr=subprocess.STDOUT
+        ).returncode
+    # libFuzzer also writes an input that ran slowly, and then goes on
+    inputs = sorted((BUILD_PATH / "crashes").glob(f"{target}-*"))
+    if returncode == 0 and not inputs:
+        print(log.read_text(encoding="utf-8", errors="replace"), flush=True)
+        return 0
+
+    tar = io.BytesIO()
+    with tarfile.open(fileobj=tar, mode="w:gz") as t:
+        for path in [log, *inputs]:
+            t.add(path, arcname=f"{target}/{path.name}")
+    out = BUILD_PATH / "encrypted" / f"{target}.tar.gz.age"
+    out.parent.mkdir(exist_ok=True)
+    out.write_bytes(encrypt(tar.getvalue()))
+    what = "crashed" if returncode != 0 else "did not crash, but had a slow input"
+    print(f"--- {target} {what}. Details, encrypted: {out.name}", flush=True)
+    return returncode
+
+
+def fuzz(target: str, extra: list[str], private: bool = False) -> int:
     """Run one target on its corpus, seeds and regressions"""
     corpus = BUILD_PATH / "corpus" / target
     corpus.mkdir(parents=True, exist_ok=True)
@@ -139,6 +186,8 @@ def fuzz(target: str, extra: list[str]) -> int:
     # decoder holds, under -rss_limit_mb
     env = {**os.environ, "ASAN_OPTIONS": "quarantine_size_mb=16"}
     print(f"--- {' '.join(cmd)}", flush=True)
+    if private:
+        return run_private(target, cmd, env)
     return subprocess.run(cmd, check=False, env=env).returncode
 
 
@@ -149,8 +198,15 @@ def main() -> int:
     parser.add_argument(
         "--seconds", type=int, default=60, help="run: how long to fuzz each target"
     )
+    parser.add_argument(
+        "--private",
+        action="store_true",
+        help="keep crashes out of the output, and encrypt them (for public CI)",
+    )
     args = parser.parse_args()
 
+    if args.private:
+        encrypt(b"")  # fail now, not after a crash that could not be kept
     build()
     print(f"--- seeds: {seeds()} distinct blobs of the compliance suite")
     failed = []
@@ -160,10 +216,11 @@ def main() -> int:
             if args.mode == "replay"
             else [f"-max_total_time={args.seconds}"]
         )
-        if fuzz(target, extra) != 0:
+        if fuzz(target, extra, args.private) != 0:
             failed.append(target)
     if failed:
-        print(f"ERROR: {', '.join(failed)} found a problem, see build-fuzz/crashes/")
+        folder = "encrypted" if args.private else "crashes"
+        print(f"ERROR: {', '.join(failed)} found a problem, see build-fuzz/{folder}/")
         return 1
     print(f"--- fuzz {args.mode}: no crash")
     return 0

@@ -7,6 +7,8 @@ name: fuzz
 # Fuzzes icpp-candid's decoder & encoder under ASan & UBSan (scripts/fuzz.py).
 # cicd-ubuntu.yml runs the same fuzzers for a minute per target on every push
 # that changes code.
+#
+# To open a crash: README-release-guide.md, "Open a crash that CI found".
 
 on:
   workflow_dispatch:
@@ -74,7 +76,7 @@ jobs:
           sudo apt-get update
           make install-python
           make install-clang-ubuntu
-          sudo apt-get install -y libclang-rt-$(cat version_clang.txt)-dev
+          sudo apt-get install -y libclang-rt-$(cat version_clang.txt)-dev age
 
       # The release notes state what was fuzzed
       - name: versions
@@ -87,7 +89,7 @@ jobs:
         env:
           FUZZ_SECONDS: ${{ inputs.seconds }}
         run: |
-          make fuzz FUZZ_SECONDS="$FUZZ_SECONDS"
+          make fuzz FUZZ_SECONDS="$FUZZ_SECONDS" FUZZ_ARGS=--private
 
       # always(): a run that hits the job's time limit still keeps its crashes
       - name: fuzz-crashes
@@ -95,5 +97,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: fuzz-crashes
-          path: build-fuzz/crashes/
+          path: build-fuzz/encrypted/
           if-no-files-found: ignore

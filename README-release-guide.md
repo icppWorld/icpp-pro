@@ -233,15 +233,35 @@ It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
 of that name, and fails when that tag does not exist. To fuzz another
 icpp-candid ref, add `-f icpp-candid-ref=<ref>`.
 
-A crash blocks the release. First check, at once because the run is public,
+A crash blocks the release. [Open it](#open-a-crash-that-ci-found) and check
 whether the last release crashes on the input too. If it does and the crash is a
-vulnerability, download the input, delete the run
-(`gh run delete <run id> -R icppWorld/icpp-pro`) and follow
-[Security vulnerabilities](#security-vulnerabilities) instead of the rest of
-this paragraph. Download the input from the run's `fuzz-crashes` artifact, fix
-the bug in icpp-candid and keep the input in `test/fuzz/regressions/`. Put the
-run length, the result and the two commits printed by the run's `versions` step
-in the release notes. When the run was skipped, say so there, with the reason.
+vulnerability, follow [Security vulnerabilities](#security-vulnerabilities)
+instead of the rest of this paragraph. Fix the bug in icpp-candid and keep the
+input in `test/fuzz/regressions/`. Put the run length, the result and the two
+commits printed by the run's `versions` step in the release notes. When the run
+was skipped, say so there, with the reason.
+
+### Open a crash that CI found
+
+CI's logs and artifacts are public, so `cicd-ubuntu` and `fuzz` show only which
+target crashed. The crashing input and the sanitizer output are in the run's
+`fuzz-crashes` artifact, encrypted with [age](https://age-encryption.org) to the
+public key in `test/fuzz/crash-recipients.txt`. Only the maintainer has the
+private key, and opens the crash on their own machine, outside the repo:
+
+```bash
+d=$(mktemp -d) && gh run download <run id> -R icppWorld/icpp-pro -n fuzz-crashes -D "$d" && for f in "$d"/*.age; do age --decrypt --identity <private key file> "$f" | tar -xz -C "$d"; done; ls "$d"/*/
+```
+
+The artifact also has each input that ran for more than 10 seconds without a
+crash. That does not fail the run, but check it the same way: a slow input can
+be a vulnerability too. `fuzz-crashes` on a green run means there is one.
+
+Without the private key nobody can open a crash, so keep a backup of it. To
+replace the key, make a new one with `age-keygen -o <private key file>` and put
+its public key in `test/fuzz/crash-recipients.txt`; the old key still opens the
+older artifacts. The private key never goes into the repo, a CI secret, a log or
+a chat.
 
 ## Tag & publish
 
@@ -344,8 +364,9 @@ project, the first public push of a fix, and each publication of an advisory.
 1. **Confirm it.** Reproduce it on your own machine, not in public CI, and find
    the first released version that has it. A published CVE cannot be taken back,
    only marked as rejected. When a CI run found it, such as a fuzz crash in
-   `cicd-ubuntu` or `fuzz`, download the input, then delete the run: its log and
-   artifacts are public.
+   `cicd-ubuntu` or `fuzz`, [open it](#open-a-crash-that-ci-found), then delete
+   the run (`gh run delete <run id> -R icppWorld/icpp-pro`): the crash itself is
+   encrypted, but the public log says which target crashed.
 2. **Draft the advisory** in the repository whose code is at fault, under
    Security > Advisories > New draft security advisory: a flaw in the Candid
    library goes to icpp-candid, any other to icpp-pro. One flaw gets one

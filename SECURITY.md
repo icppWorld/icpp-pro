@@ -21,9 +21,9 @@ upgrade the canister.
 
 ## What counts
 
-- A flaw in the C++ code that icpp-pro builds into a canister, or in the `icpp`
-  command and its toolchain installers, that lets someone do what they should
-  not.
+- A flaw in the code that icpp-pro builds into a canister, third-party code such
+  as ic-wasi-polyfill included, or in the `icpp` command and its toolchain
+  installers, that lets someone do what they should not.
 - Not a flaw in the Mock IC or in a native build, which are for debugging on
   your own machine, nor something only a canister's own controller can do.
 - For a flaw in the Candid library, report to

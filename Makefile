@@ -183,13 +183,15 @@ SIBLING_LLAMA_CPP_CANISTER ?= ../llama_cpp_canister
 # Fuzzes icpp-candid's decoder & encoder with libFuzzer, under ASan & UBSan (scripts/fuzz.py).
 # fuzz-replay runs every seed & regression once (CI); fuzz runs each target for
 # FUZZ_SECONDS. On a Mac, libFuzzer needs `brew install llvm`.
+# FUZZ_ARGS=--private, as in CI: see scripts/fuzz.py.
 FUZZ_SECONDS ?= 60
+FUZZ_ARGS ?=
 .PHONY: fuzz-replay fuzz
 fuzz-replay:
-	@python -m scripts.fuzz replay
+	@python -m scripts.fuzz replay $(FUZZ_ARGS)
 
 fuzz:
-	@python -m scripts.fuzz run --seconds $(FUZZ_SECONDS)
+	@python -m scripts.fuzz run --seconds $(FUZZ_SECONDS) $(FUZZ_ARGS)
 
 # Verifies version & linter pins are in sync across all the repos. Fetches the
 # sibling clones and reads their origin/main.

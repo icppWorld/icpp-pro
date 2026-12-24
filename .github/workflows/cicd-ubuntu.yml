@@ -114,6 +114,9 @@ jobs:
           pwd
           sudo apt-get update
           sudo apt-get install -y build-essential
+          # scripts/fuzz.py --private and its unit tests encrypt with age. The
+          # one of apt is too old for the key in test/fuzz/crash-recipients.txt
+          conda install -y --freeze-installed -c conda-forge "age>=1.3"
           make summary
           make install-icp
           make install-python
@@ -212,18 +215,20 @@ jobs:
       # every seed (the compliance suite's blobs) and every input that once
       # crashed (test/fuzz/regressions), then FUZZ_SECONDS of new inputs per
       # target. libFuzzer comes with the clang runtime package.
+      # --private: a crash is encrypted, not shown in the public log.
       - name: fuzz
         if: matrix.python-version == env.ALL_TESTS_PYTHON
         run: |
           sudo apt-get install -y libclang-rt-$(cat version_clang.txt)-dev
-          make fuzz FUZZ_SECONDS=60
+          make fuzz FUZZ_SECONDS=60 FUZZ_ARGS=--private
 
+      # always(): an input that ran slowly is kept too, and fails nothing
       - name: fuzz-crashes
-        if: failure() && matrix.python-version == env.ALL_TESTS_PYTHON
+        if: always() && matrix.python-version == env.ALL_TESTS_PYTHON
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: fuzz-crashes
-          path: build-fuzz/crashes/
+          path: build-fuzz/encrypted/
           if-no-files-found: ignore
 
       - name: smoke-tests

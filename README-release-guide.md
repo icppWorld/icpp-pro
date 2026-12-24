@@ -358,9 +358,9 @@ project, the first public push of a fix, and each publication of an advisory.
    ship, such as ic-wasi-polyfill or a library that icpp-candid vendors, report
    it there in private instead of requesting a CVE: that project requests it,
    and our advisory gives its number. Agree with that project when our fix may
-   go public; the maintainer decides if it does not answer. When it has no
-   private channel, do not open a public issue: the maintainer contacts its
-   owner directly, and decides who requests the CVE.
+   go public; when it does not answer, the maintainer decides that, and who
+   requests the CVE. When it has no private channel, do not open a public issue:
+   the maintainer contacts its owner directly, and decides the same.
 3. **Fix it in private**, with a regression test: in local clones, or in the
    temporary private fork that the advisory offers. CI does not run there, so
    the fix still needs a public pull request, in neutral words. A regression

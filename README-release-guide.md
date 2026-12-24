@@ -381,14 +381,14 @@ project, the first public push of a fix, and each publication of an advisory.
 6. **Publish the advisory** once our canisters are upgraded and, when the flaw
    reaches llama_cpp_canister or email-canister, their fixed releases are out,
    but no later than 14 days after the release of step 4: on that day, publish
-   it even when one of those releases is not out yet, and say in it which
-   canisters have no fixed release. Another project's flaw has no such deadline:
-   wait until that project has published it or agrees, or, when it does not
-   answer, until the maintainer decides. Set the fixed version first, else users
-   are told of the flaw with nothing to upgrade to. Tell users to install the
-   fixed version, and to rebuild and upgrade their canisters: a new package
-   alone does not fix a deployed canister. Then add the advisory's link and its
-   CVE to the release notes in icpp-docs.
+   it even when one of those upgrades or releases is not done yet, and say in it
+   which of the two canisters has no fixed release. Another project's flaw has
+   no such deadline: wait until that project has published it or agrees, or,
+   when it does not answer, until the maintainer decides. Set the fixed version
+   first, else users are told of the flaw with nothing to upgrade to. Tell users
+   to install the fixed version, and to rebuild and upgrade their canisters: a
+   new package alone does not fix a deployed canister. Then add the advisory's
+   link and its CVE to the release notes in icpp-docs.
 
 ## Follow up steps
 

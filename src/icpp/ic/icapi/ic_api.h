@@ -58,9 +58,32 @@ public:
   // entry points - ic0.global_timer_set is refused there by the IC. The
   // guard uses the entry recorded by the live IC_API instance (cleared
   // when it destructs); while no IC_API is alive the guard is skipped.
+  //
+  // Each callback runs in its own message, a call of the canister to itself,
+  // with its own instruction limit. When a callback traps, only its message
+  // is rolled back: a recurring timer fires again at its next period, a
+  // one-shot is dropped, and all other timers go on. A recurring timer skips
+  // a period while its previous call is still open. When the canister can't
+  // make the call (too few cycles, a full queue), the timer is tried again
+  // later; when the canister is stopping, a one-shot fires after a restart.
+  // An upgrade is refused while such a call is open: stop the canister first.
   static uint64_t set_timer(uint64_t delay_ns, std::function<void()> cb);
   static uint64_t set_timer_recurring(uint64_t period_ns,
                                       std::function<void()> cb);
+
+  // How a timer runs its callback. Inline is the opt-out for a timer that
+  // fires often: it runs in the canister_global_timer message, without the
+  // cycles of a call. Use it only for a callback that can't trap: a trap
+  // rolls back the whole message, after which NO timer of the canister fires,
+  // until that timer is cancelled, or the canister upgraded and its timers
+  // set again. Inline callbacks that are due together share one instruction
+  // limit.
+  enum class TimerCallback { SelfCall, Inline };
+  static uint64_t set_timer(uint64_t delay_ns, std::function<void()> cb,
+                            TimerCallback how);
+  static uint64_t set_timer_recurring(uint64_t period_ns,
+                                      std::function<void()> cb,
+                                      TimerCallback how);
   static bool cancel_timer(uint64_t id); // docs end: set_timer
 
   // docs start: cancel_all_timers
@@ -294,6 +317,8 @@ public:
   // The inter-canister calls this canister has performed whose callback has
   // not run yet. While it is non-zero, canister_pre_upgrade traps: the
   // callbacks would run against the new code. Stop the canister first.
+  // The calls that run the callbacks of timers are not counted here, but
+  // canister_pre_upgrade traps for them too.
   static uint32_t calls_in_flight();
 
   // The deadline of a best-effort (bounded wait) call in ns since the epoch,

@@ -10,7 +10,8 @@
 // cost_sign_with_ecdsa, ...). A call that attaches cycles is a
 // guaranteed-response call, like in the Rust CDK: the management canister is
 // trusted, and a bounded-wait call could lose the cycles on a timeout. The
-// others are bounded-wait calls.
+// others are bounded-wait calls, whose timeout IC_Management::with_timeout
+// sets.
 //
 // Not available in C++17 builds, which have no coroutines.
 
@@ -374,6 +375,25 @@ struct IC_FlexibleHttpResult {
 // decodes the reply.
 class IC_Management {
 public:
+  // Sets the timeout, in seconds, of the call that a helper below makes:
+  //   co_await IC_Management::with_timeout(
+  //       10, IC_Management::canister_status(canister_id));
+  // Without it, the timeout is 300 s, which is also the IC's maximum. When it
+  // expires, the call ends in a SysUnknown reject: its answer is lost, and it
+  // may or may not have been carried out. A timeout of 0 is valid and almost
+  // always ends that way, which lets you test how your code handles a lost
+  // answer. Traps for a helper that attaches cycles: its call has no timeout,
+  // so that the cycles can't be lost. For the helpers of IC_Management only.
+  template <typename T>
+  static IC_Task<IC_CallResult<T>>
+  with_timeout(uint32_t seconds, IC_Task<IC_CallResult<T>> call) {
+    if (!call.m_h || call.m_h.promise().continuation) {
+      IC_API::trap("IC_Management::with_timeout: the call was already awaited");
+    }
+    call.m_h.promise().call_timeout = seconds;
+    return call;
+  }
+
   // 32 random bytes from the IC's random beacon, which no node can predict.
   // Execution is deterministic, so this is a canister's only source of secure
   // randomness.

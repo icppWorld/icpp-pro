@@ -8,6 +8,7 @@
 
 #include "main.h"
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 
@@ -206,6 +207,22 @@ int main() {
               "freezing_threshold=2592000",
           "canister_status: the decoded fields");
   }
+  for (uint32_t seconds : {0u, 7u, 4000u}) {
+    // with_timeout: the call gets that timeout, of at most 300 s
+    CandidArgs in;
+    in.append(CandidTypePrincipal{"aaaaa-aa"});
+    in.append(CandidTypeNat32{seconds});
+    std::string text;
+    CandidArgs out;
+    out.append(CandidTypeText{&text});
+    run(mockIC, "status_with_timeout", status_with_timeout, in, out, caller);
+    check(text == "not running", "with_timeout: the reply");
+    check(mockIC.last_call_timeout("aaaaa-aa", "canister_status") ==
+              std::min(seconds, 300u),
+          "with_timeout: the timeout of the call");
+  }
+  mockIC.run_trap_test("create_with_timeout", create_with_timeout,
+                       "4449444c0000", true, caller, "attaches cycles");
   {
     // canister_status of a canister this canister does not control
     mockIC.expect_call(

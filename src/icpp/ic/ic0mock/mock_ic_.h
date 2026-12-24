@@ -124,9 +124,14 @@ public:
   // IC: a call to the canister itself runs the method registered under its
   // name, a call to another canister gets the response set with expect_call,
   // and the response runs the caller's callback. Unlike the IC, the Mock IC
-  // does not roll back the state changes of a trapped message.
+  // does not roll back the state changes of a trapped message. It does drop
+  // the calls that message made, the reply or reject it sent, and its changes
+  // of the cycles, as the IC does. Like the IC, it traps on a second reply or
+  // reject, and on reply data that is appended after one.
   // A trap after a co_await counts as a trap, also when another coroutine of
   // the same call replies later: it fails run_test, and passes run_trap_test.
+  // So does a trap in the callback of a timer that canister_global_timer runs,
+  // although on the IC it stops only that callback.
 
   // The response of another canister to a call.
   struct MockResponse {
@@ -159,6 +164,10 @@ public:
                                 const std::string &method);
   __uint128_t last_call_cycles(const std::string &callee,
                                const std::string &method);
+  // Its timeout in seconds, empty for a call without one, or when there was no
+  // such call.
+  std::optional<uint32_t> last_call_timeout(const std::string &callee,
+                                            const std::string &method);
   // The result of the next ic0.call_perform (0: performed).
   void set_next_call_perform_rc(uint32_t rc) { m_next_perform_rc = rc; }
   // false: keep calls queued after an entry point, until drain().
@@ -166,6 +175,7 @@ public:
   // Delivers the queued calls & responses until none are left.
   void drain();
   // Delivers the next queued call or response. False when none was queued.
+  // Both trap inside a message.
   bool drain_one();
   size_t pending_calls() { return m_events.size(); }
 
@@ -213,6 +223,8 @@ public:
   uint64_t get_msg_deadline() { return m_msg_deadline; }
 
   void msg_reply_data_append(uintptr_t src, uint32_t size);
+  // Traps when the call that the running message works for was answered
+  void refuse_if_answered(const char *api);
 
   int assert_candid_out(const std::string &candid_out_expected);
 
@@ -226,8 +238,7 @@ public:
                const std::string &caller = "");
 
   // The same. *candid_out gets the reply in hex, or is empty when the call did
-  // not reply. A call that replied and then trapped fails the test, and
-  // *candid_out may still hold that reply.
+  // not reply. A call that replied and then trapped fails the test.
   int run_test(const std::string &test_name, void (*api_callback)(),
                const std::string &candid_in,
                const std::string &candid_out_expected,
@@ -326,6 +337,8 @@ private:
     std::optional<uint32_t> timeout_seconds;
     size_t origin{0};             // the call context that made the call
     bool origin_composite{false}; // made from a composite query
+    // A oneway call has none
+    bool has_callback() const { return fun != 0 && fun != 0xFFFFFFFF; }
   };
   // A call context: the root one of a test, or one per delivered call
   struct CallContext {
@@ -359,6 +372,12 @@ private:
   // The call context of a handle. Traps when the handle is stale.
   CallContext &context(CallHandle h);
   uint64_t m_generation{0}; // incremented when the calls are forgotten
+  // Runs a message, and undoes the calls and the answer of one that traps
+  void run_message(const std::function<void()> &message);
+  bool m_in_message{false};
+  // Marks a call context, and for the callback of a timer also the one of the
+  // canister_global_timer message that called it
+  void record_trap(size_t index, const std::string &message);
   void deliver_request(size_t call);
   // The management canister's reply to `method`, if the Mock IC knows it:
   // deterministic bytes of the right length. False when it does not.

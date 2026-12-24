@@ -161,7 +161,7 @@ uint64_t IC_API::get_msg_deadline() {
 }
 
 void icpp_check_no_calls_in_flight() {
-  uint32_t n = calls_in_flight();
+  uint32_t n = calls_in_flight() + IcTimers::instance().calls_open();
   // A stopped canister has no open call contexts: always allow it, so a
   // miscounted call can never block the upgrade for good. A stopping one
   // still has them, and their callbacks would get pointers into the old heap.
@@ -172,6 +172,18 @@ void icpp_check_no_calls_in_flight() {
         "the new code. Stop the canister (icp canister stop) or wait for the "
         "calls to finish, then upgrade.");
   }
+}
+
+// A canister refuses to upgrade while its calls are in flight, those of its
+// timers included: their callbacks would run against the new code.
+// Weak: a canister_pre_upgrade of the canister itself takes precedence, and
+// its IC_API(CanisterPreUpgrade{...}) runs the same check.
+// Defined here, because this file is linked into every canister: the timer
+// dispatcher needs it.
+__attribute__((weak)) void icpp_default_pre_upgrade()
+    WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
+__attribute__((weak)) void icpp_default_pre_upgrade() {
+  icpp_check_no_calls_in_flight();
 }
 
 void IC_API::debug_print(const char *message) {
@@ -544,14 +556,27 @@ uint64_t IC_API::time() {
 }
 
 uint64_t IC_API::set_timer(uint64_t delay_ns, std::function<void()> cb) {
+  return set_timer(delay_ns, std::move(cb), TimerCallback::SelfCall);
+}
+
+uint64_t IC_API::set_timer(uint64_t delay_ns, std::function<void()> cb,
+                           TimerCallback how) {
   check_timer_entry("IC_API::set_timer");
-  return IcTimers::instance().add_one_shot(delay_ns, std::move(cb));
+  return IcTimers::instance().add_one_shot(delay_ns, std::move(cb),
+                                           how == TimerCallback::Inline);
 }
 
 uint64_t IC_API::set_timer_recurring(uint64_t period_ns,
                                      std::function<void()> cb) {
+  return set_timer_recurring(period_ns, std::move(cb), TimerCallback::SelfCall);
+}
+
+uint64_t IC_API::set_timer_recurring(uint64_t period_ns,
+                                     std::function<void()> cb,
+                                     TimerCallback how) {
   check_timer_entry("IC_API::set_timer_recurring");
-  return IcTimers::instance().add_recurring(period_ns, std::move(cb));
+  return IcTimers::instance().add_recurring(period_ns, std::move(cb),
+                                            how == TimerCallback::Inline);
 }
 
 bool IC_API::cancel_timer(uint64_t id) {

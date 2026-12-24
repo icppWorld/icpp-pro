@@ -328,6 +328,9 @@ void icpp_rethrow_trap(std::coroutine_handle<> chain);
 struct IC_PromiseBase {
   std::coroutine_handle<> root;         // the IC_Async of the chain
   std::coroutine_handle<> continuation; // the coroutine awaiting this task
+  // IC_Management::with_timeout: of the calls this coroutine makes, and the
+  // tasks it awaits
+  std::optional<uint32_t> call_timeout;
 #if !defined(__wasm__)  // native: the same layout with or without exceptions
   bool trapped = false; // stored a trap: suspends at the final suspend point
   void unhandled_exception() {
@@ -424,6 +427,9 @@ public:
     std::coroutine_handle<> await_suspend(std::coroutine_handle<P> parent) {
       m_h.promise().root = parent.promise().root;
       m_h.promise().continuation = parent;
+      if (!m_h.promise().call_timeout) {
+        m_h.promise().call_timeout = parent.promise().call_timeout;
+      }
       return m_h;
     }
     T await_resume() { return m_h.promise().result(); }
@@ -441,6 +447,7 @@ public:
   }
 
 private:
+  friend class IC_Management;
   explicit IC_Task(std::coroutine_handle<promise_type> h) : m_h(h) {}
   std::coroutine_handle<promise_type> m_h;
 };
@@ -477,10 +484,15 @@ public:
   ~IC_CallsAwaiter();
   bool await_ready() const noexcept { return false; }
   template <IC_Promise P> bool await_suspend(std::coroutine_handle<P> handle) {
+    if (handle.promise().call_timeout) {
+      set_timeout(*handle.promise().call_timeout);
+    }
     return suspend(handle, handle.promise().root);
   }
 
 protected:
+  // Traps for a call that has no timeout
+  void set_timeout(uint32_t seconds);
   bool suspend(std::coroutine_handle<> handle, std::coroutine_handle<> root);
   IC_CallResult<IC_CallReply> result(size_t i);
   size_t size() const { return m_calls.size(); }

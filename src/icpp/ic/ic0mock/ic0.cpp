@@ -256,10 +256,12 @@ void ic0_msg_reject_msg_copy(uintptr_t dst, uint32_t off, uint32_t size) {
 }
 
 void ic0_msg_reply_data_append(uintptr_t src, uint32_t size) {
+  global_mockIC->refuse_if_answered("ic0_msg_reply_data_append");
   global_mockIC->msg_reply_data_append(src, size);
 }
 
 void ic0_msg_reply() {
+  global_mockIC->refuse_if_answered("ic0_msg_reply");
 #if ICPP_VERBOSE > 0
   IC_API::debug_print(
       "ic0mock ic0::msg_reply - content of m_didl_out in global_mockIC...");
@@ -270,6 +272,7 @@ void ic0_msg_reply() {
 }
 
 void ic0_msg_reject(uintptr_t src, uint32_t size) {
+  global_mockIC->refuse_if_answered("ic0_msg_reject");
   global_mockIC->msg_reject(
       std::string(reinterpret_cast<const char *>(src), size));
 }

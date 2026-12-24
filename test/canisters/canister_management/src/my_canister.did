@@ -7,6 +7,8 @@ service : {
   "wasi_random" : () -> (blob) query;
   "create_canister" : () -> (principal);
   "canister_status" : (principal) -> (text);
+  "status_with_timeout" : (principal, nat32) -> (text);
+  "create_with_timeout" : () -> (text);
   "ecdsa" : (text, blob) -> (blob, blob);
   "schnorr" : (text, bool, blob) -> (blob, blob);
   "vetkd" : (text) -> (blob, blob);

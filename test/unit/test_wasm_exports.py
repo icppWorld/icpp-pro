@@ -208,8 +208,8 @@ def test__the_link_exports_every_system_function() -> None:
     assert "-Wl,--export=canister_global_timer" in flags
     for name in EXPORT_IF_DEFINED:
         assert f"-Wl,--export-if-defined={name} " in flags
-    # Every other system function, except canister_pre_upgrade: the flag would
-    # pull the weak default of ic_async.cpp into every canister
+    # Every other system function, except canister_pre_upgrade: the default of
+    # ic_api.cpp, or the canister's own, exports itself
     rest = set(SYSTEM_FUNCTIONS) - set(EXPORT_IF_DEFINED)
     assert rest == {"canister_global_timer", "canister_pre_upgrade"}
     assert "canister_pre_upgrade" not in flags

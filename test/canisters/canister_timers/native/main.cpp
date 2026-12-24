@@ -27,6 +27,9 @@
 
 #include "../src/my_canister.h"
 
+// The weak default canister_pre_upgrade of ic_api.cpp
+void icpp_default_pre_upgrade() WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
+
 namespace {
 
 // Minimal candid for "()" (DIDL header, 0 types, 0 args).
@@ -213,11 +216,9 @@ int main() {
   ic0mock_clear_time_override();
 
   // ---- Cancel-all-from-callback test (commit 4) -------------------------
-  // Locks down the documented current-dispatch semantics: callbacks already
-  // collected into the in-flight dispatch_due() batch (copied into the
-  // local `to_run` vector before any callback ran) STILL execute even after
-  // a callback calls cancel_all_timers() mid-batch. Future firings, and
-  // any recurring timer's next-deadline rescheduling, are cancelled.
+  // Locks down the documented current-dispatch semantics: after a callback
+  // calls cancel_all_timers(), the other timers due in the same batch do not
+  // run, and neither do future firings of a recurring timer.
   //
   // Time is pinned (per reviewer) so all 3 recurring timers compute the
   // same deadline and are guaranteed due in a single dispatch batch — wall-
@@ -265,14 +266,12 @@ int main() {
   extra_failures +=
       expect_eq_u64("[cancel-from-cb] registry empty after dispatch",
                     IcTimers::instance().size(), 0);
-  // The clear()'s unconditional ic0_global_timer_set(0) should show in the
-  // mock counter delta during this dispatch. The dispatch's final arm_next
-  // sees an empty registry (target=0) matching the cache (also 0 after the
-  // top-of-dispatch invalidation), so it skips. Net delta: 1 syscall from
-  // clear()'s explicit disarm.
+  // Two syscalls: the dispatch arms the timer for the next deadline of the
+  // three recurring timers, before their callbacks run in calls of their own;
+  // then clear(), in T1's callback, disarms it unconditionally.
   extra_failures += expect_eq_u64(
-      "[cancel-from-cb] ic0_global_timer_set delta (clear's disarm)",
-      cnt_f - cnt_e, 1);
+      "[cancel-from-cb] ic0_global_timer_set delta (re-arm, clear's disarm)",
+      cnt_f - cnt_e, 2);
 
   // ---- Cancel one due one-shot from a callback --------------------------
   // T1 and T2 are one-shots due in the same batch, T1 first. The gather phase
@@ -451,6 +450,177 @@ int main() {
       IcTimers::instance().size(), 1);
 
   IC_API::cancel_all_timers();
+  ic0mock_clear_time_override();
+
+  // ---- A callback that traps stops only itself ----------------------------
+  // The Mock IC does not roll back memory, so the counts of a callback that
+  // traps are kept: they show that it ran.
+  auto fire = [&](const char *name, uint64_t now_ns) {
+    ic0mock_set_time_override(now_ns);
+    return mockIC.run_test(name, canister_global_timer, EMPTY_CANDID, "",
+                           silent_on_trap, my_principal);
+  };
+  ic0mock_set_time_override(1000);
+  uint64_t trap_once = 0, trap_often = 0, ticks = 0;
+  IC_API::set_timer(100, [&trap_once]() {
+    ++trap_once;
+    IC_API::trap("one-shot traps");
+  });
+  IC_API::set_timer_recurring(100, [&trap_often]() {
+    ++trap_often;
+    IC_API::trap("recurring traps");
+  });
+  IC_API::set_timer_recurring(100, [&ticks]() { ++ticks; });
+  ic0mock_set_time_override(1100);
+  mockIC.run_trap_test("[trap] first dispatch", canister_global_timer,
+                       EMPTY_CANDID, silent_on_trap, my_principal,
+                       "one-shot traps");
+  extra_failures += expect_eq_u64("[trap] the timer after it ran", ticks, 1);
+  extra_failures +=
+      expect_eq_u64("[trap] the one-shot is dropped, the others are kept",
+                    IcTimers::instance().size(), 2);
+  extra_failures += expect_eq_u64("[trap] no call left open",
+                                  IcTimers::instance().calls_open(), 0);
+  ic0mock_set_time_override(1200);
+  mockIC.run_trap_test("[trap] second dispatch", canister_global_timer,
+                       EMPTY_CANDID, silent_on_trap, my_principal,
+                       "recurring traps");
+  extra_failures += expect_eq_u64("[trap] the one-shot ran once", trap_once, 1);
+  extra_failures +=
+      expect_eq_u64("[trap] the recurring one runs again", trap_often, 2);
+  extra_failures += expect_eq_u64("[trap] the other one too", ticks, 2);
+  IC_API::cancel_all_timers();
+
+  // ---- Inline callbacks run in the dispatch itself -------------------------
+  ic0mock_set_time_override(1000);
+  uint64_t inline_once = 0, inline_often = 0;
+  IC_API::set_timer(
+      100, [&inline_once]() { ++inline_once; }, IC_API::TimerCallback::Inline);
+  IC_API::set_timer_recurring(
+      100, [&inline_often]() { ++inline_often; },
+      IC_API::TimerCallback::Inline);
+  mockIC.set_auto_drain(false);
+  fire("[inline] first dispatch", 1100);
+  extra_failures +=
+      expect_eq_u64("[inline] no call was made", mockIC.pending_calls(), 0);
+  extra_failures += expect_eq_u64("[inline] one-shot ran", inline_once, 1);
+  extra_failures += expect_eq_u64("[inline] recurring ran", inline_often, 1);
+  fire("[inline] second dispatch", 1200);
+  extra_failures += expect_eq_u64("[inline] one-shot ran once", inline_once, 1);
+  extra_failures +=
+      expect_eq_u64("[inline] recurring ran again", inline_often, 2);
+  mockIC.set_auto_drain(true);
+  // A trap in the dispatch message: the test sees it
+  IC_API::set_timer(
+      0, []() { IC_API::trap("inline traps"); }, IC_API::TimerCallback::Inline);
+  mockIC.run_trap_test("[inline] a trap fails the dispatch",
+                       canister_global_timer, EMPTY_CANDID, silent_on_trap,
+                       my_principal, "inline traps");
+  IC_API::cancel_all_timers();
+
+  // ---- A recurring timer skips a period while its call is open -------------
+  ic0mock_set_time_override(1000);
+  uint64_t slow = 0;
+  uint32_t counted = 0;
+  IC_API::set_timer_recurring(100, [&slow, &counted]() {
+    ++slow;
+    counted += IC_API::calls_in_flight();
+  });
+  mockIC.set_auto_drain(false);
+  fire("[open call] first dispatch", 1100);
+  extra_failures += expect_eq_u64("[open call] one call open",
+                                  IcTimers::instance().calls_open(), 1);
+  mockIC.run_trap_test("[open call] an upgrade is refused",
+                       icpp_default_pre_upgrade, EMPTY_CANDID, silent_on_trap,
+                       my_principal, "in flight");
+  fire("[open call] second dispatch", 1200);
+  extra_failures += expect_eq_u64("[open call] no second call",
+                                  IcTimers::instance().calls_open(), 1);
+  mockIC.drain();
+  extra_failures += expect_eq_u64("[open call] ran once", slow, 1);
+  mockIC.set_auto_drain(true);
+  fire("[open call] third dispatch", 1300);
+  extra_failures += expect_eq_u64("[open call] fires again", slow, 2);
+  extra_failures += expect_eq_u64(
+      "[open call] calls_in_flight does not count it", counted, 0);
+  IC_API::cancel_all_timers();
+
+  // ---- The call can't be made: the timer is tried again --------------------
+  // Without another call open, after 10 s
+  constexpr uint64_t RETRY_NS = 10'000'000'000;
+  ic0mock_set_time_override(1000);
+  uint64_t retried = 0;
+  IC_API::set_timer(100, [&retried]() { ++retried; });
+  mockIC.set_next_call_perform_rc(2);
+  fire("[retry] the call fails", 1100);
+  extra_failures +=
+      expect_eq_u64("[retry] kept", IcTimers::instance().size(), 1);
+  fire("[retry] too early", 1100 + RETRY_NS - 1);
+  extra_failures += expect_eq_u64("[retry] did not run", retried, 0);
+  fire("[retry] after the delay", 1100 + RETRY_NS);
+  extra_failures += expect_eq_u64("[retry] ran", retried, 1);
+  extra_failures +=
+      expect_eq_u64("[retry] registry empty", IcTimers::instance().size(), 0);
+
+  // With another call open, once that one is done
+  ic0mock_set_time_override(1000);
+  uint64_t first = 0, second = 0;
+  IC_API::set_timer(100, [&first]() { ++first; });
+  mockIC.set_auto_drain(false);
+  fire("[retry] the first call stays open", 1100);
+  IC_API::set_timer_recurring(100, [&second]() { ++second; });
+  mockIC.set_next_call_perform_rc(2);
+  fire("[retry] the second call fails", 1200);
+  mockIC.drain();
+  extra_failures += expect_eq_u64("[retry] first ran", first, 1);
+  extra_failures += expect_eq_u64("[retry] second did not", second, 0);
+  mockIC.set_auto_drain(true);
+  fire("[retry] right after the first call", 1201);
+  extra_failures += expect_eq_u64("[retry] second ran", second, 1);
+  fire("[retry] before its next period", 1299);
+  extra_failures += expect_eq_u64("[retry] it kept its rhythm", second, 1);
+  fire("[retry] at its next period", 1300);
+  extra_failures += expect_eq_u64("[retry] and fires again", second, 2);
+  IC_API::cancel_all_timers();
+
+  // ---- The canister stops while a call is open -----------------------------
+  // The IC refuses the call. The one-shot is not lost: it fires after a restart
+  ic0mock_set_time_override(1000);
+  uint64_t restarted = 0;
+  IC_API::set_timer(100, [&restarted]() { ++restarted; });
+  mockIC.set_auto_drain(false);
+  fire("[stop] dispatch", 1100);
+  mockIC.set_canister_status(MOCKIC_CANISTER_STATUS_STOPPING);
+  mockIC.drain();
+  extra_failures += expect_eq_u64("[stop] did not run", restarted, 0);
+  extra_failures +=
+      expect_eq_u64("[stop] kept", IcTimers::instance().size(), 1);
+  mockIC.set_canister_status(MOCKIC_CANISTER_STATUS_RUNNING);
+  mockIC.set_auto_drain(true);
+  fire("[stop] not right after the restart", 1200);
+  extra_failures += expect_eq_u64("[stop] waits for its retry", restarted, 0);
+  fire("[stop] after the restart", 1100 + RETRY_NS);
+  extra_failures += expect_eq_u64("[stop] ran", restarted, 1);
+
+  // ---- Cancelled between the dispatch and the call -------------------------
+  ic0mock_set_time_override(1000);
+  uint64_t cancelled = 0;
+  uint64_t cancel_id = IC_API::set_timer(100, [&cancelled]() { ++cancelled; });
+  mockIC.set_auto_drain(false);
+  fire("[cancel open] dispatch", 1100);
+  extra_failures += expect_eq_u64("[cancel open] cancel_timer returned true",
+                                  IC_API::cancel_timer(cancel_id), 1);
+  mockIC.drain();
+  mockIC.set_auto_drain(true);
+  extra_failures += expect_eq_u64("[cancel open] did not run", cancelled, 0);
+  extra_failures += expect_eq_u64("[cancel open] no call left open",
+                                  IcTimers::instance().calls_open(), 0);
+
+  // ---- Only the canister itself may call __icpp_timer ----------------------
+  MockIC::CallHandle stranger = mockIC.start_call(
+      "[caller] __icpp_timer", icpp_timer, "0100000000000000", my_principal);
+  extra_failures +=
+      expect_eq_u64("[caller] rejected", mockIC.was_rejected(stranger), 1);
   ic0mock_clear_time_override();
 
   std::cout << "\n----------\n";

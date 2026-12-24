@@ -36,9 +36,8 @@ SYSTEM_FUNCTIONS = (
     "canister_on_low_wasm_memory",
 )
 # The system functions the link exports with -Wl,--export-if-defined. Not the
-# timer, which it always exports, and not canister_pre_upgrade: the flag would
-# pull the weak default of ic_async.cpp, and the async runtime with it, into
-# every canister
+# timer, which it always exports, and not canister_pre_upgrade: the weak default
+# of ic_api.cpp, which every canister links, exports itself
 EXPORT_IF_DEFINED = tuple(
     n
     for n in SYSTEM_FUNCTIONS

@@ -14,6 +14,7 @@
 #include "current_entry.h"
 #include "entry_contexts.h"
 #include "ic0.h"
+#include "self_call.h"
 
 // Gives the async machinery access to IC_API's private async_attach.
 struct IC_AsyncAccess {
@@ -49,13 +50,6 @@ std::vector<uint8_t> arg_data() {
   std::vector<uint8_t> bytes(ic0_msg_arg_data_size());
   ic0_msg_arg_data_copy(reinterpret_cast<uintptr_t>(bytes.data()), 0,
                         (uint32_t)bytes.size());
-  return bytes;
-}
-
-std::vector<uint8_t> canister_self_bytes() {
-  std::vector<uint8_t> bytes(ic0_canister_self_size());
-  ic0_canister_self_copy(reinterpret_cast<uintptr_t>(bytes.data()), 0,
-                         (uint32_t)bytes.size());
   return bytes;
 }
 
@@ -316,6 +310,17 @@ IC_CallsAwaiter::~IC_CallsAwaiter() {
   if (!m_performed) delete m_state;
 }
 
+void IC_CallsAwaiter::set_timeout(uint32_t seconds) {
+  for (IC_Call &call : m_calls) {
+    if (!call.m_timeout_seconds) {
+      IC_API::trap("IC_Management::with_timeout: " + call.m_method +
+                   " attaches cycles, which a timeout could lose, so its call "
+                   "has no timeout");
+    }
+    call.m_timeout_seconds = seconds;
+  }
+}
+
 bool IC_CallsAwaiter::suspend(std::coroutine_handle<> handle,
                               std::coroutine_handle<> root) {
   check_call_entry("IC_Call");
@@ -441,28 +446,8 @@ IC_Yield IC_API::yield_fresh_budget() {
 // The method yield_fresh_budget calls. Only the canister itself may call it.
 void icpp_yield() WASM_SYMBOL_EXPORTED("canister_update __icpp_yield");
 void icpp_yield() {
-  std::vector<uint8_t> caller(ic0_msg_caller_size());
-  ic0_msg_caller_copy(reinterpret_cast<uintptr_t>(caller.data()), 0,
-                      (uint32_t)caller.size());
-  if (caller != canister_self_bytes()) {
-    std::string message = "__icpp_yield: only the canister itself may call it";
-    ic0_msg_reject(reinterpret_cast<uintptr_t>(message.data()),
-                   (uint32_t)message.size());
-    return;
-  }
-  std::vector<uint8_t> reply = empty_args();
-  ic0_msg_reply_data_append(reinterpret_cast<uintptr_t>(reply.data()),
-                            (uint32_t)reply.size());
-  ic0_msg_reply();
-}
-
-// A canister that makes calls refuses to upgrade while calls are in flight.
-// Weak: a canister_pre_upgrade of the canister itself takes precedence, and
-// its IC_API(CanisterPreUpgrade{...}) runs the same check.
-__attribute__((weak)) void icpp_default_pre_upgrade()
-    WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
-__attribute__((weak)) void icpp_default_pre_upgrade() {
-  icpp_check_no_calls_in_flight();
+  if (icpp_reject_unless_self("__icpp_yield")) return;
+  icpp_reply_empty();
 }
 
 // ---------------------------------------------------------------------------

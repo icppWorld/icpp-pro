@@ -8,6 +8,7 @@
 
 #include "main.h"
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 

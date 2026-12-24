@@ -175,6 +175,7 @@ public:
   // Delivers the queued calls & responses until none are left.
   void drain();
   // Delivers the next queued call or response. False when none was queued.
+  // Both trap inside a message.
   bool drain_one();
   size_t pending_calls() { return m_events.size(); }
 

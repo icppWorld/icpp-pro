@@ -39,6 +39,21 @@
 // Runs the callback of a timer: see ic_timers.h
 static constexpr char TIMER_METHOD[] = "__icpp_timer";
 
+#if defined(__cpp_impl_coroutine)
+extern "C" void icpp_call_callback(uintptr_t env); // ic_async.cpp
+#endif
+
+// IC_API::calls_in_flight counts the calls of ic_async.cpp, and not those that
+// a canister makes with ic0_call_new itself
+static bool is_async_call(uintptr_t fun) {
+#if defined(__cpp_impl_coroutine)
+  return fun == reinterpret_cast<uintptr_t>(&icpp_call_callback);
+#else
+  (void)fun;
+  return false;
+#endif
+}
+
 MockIC::MockIC(const bool &exit_on_fail) {
   m_tests_total = 0;
   m_tests_failed = 0;
@@ -571,8 +586,7 @@ void MockIC::run_message(const std::function<void()> &message) {
         IcTimers::instance().call_done((uint32_t)call.env, true);
         continue;
       }
-      // IC_API::calls_in_flight counts the calls that have a callback
-      if (call.has_callback() && !call.origin_composite) {
+      if (is_async_call(call.fun) && !call.origin_composite) {
         add_calls_in_flight(-1);
       }
     }
@@ -609,6 +623,10 @@ void MockIC::drain() {
 }
 
 bool MockIC::drain_one() {
+  if (m_in_message) {
+    IC_API::trap("MockIC::drain: a message is running, and the IC delivers no "
+                 "calls or responses before it ends");
+  }
   if (m_events.empty()) return false;
   Event event = m_events.front();
   m_events.pop_front();

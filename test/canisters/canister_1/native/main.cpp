@@ -8,6 +8,8 @@
 #include "../src/my_canister.h"
 
 // The Mock IC
+#include "current_entry.h"
+#include "global.h"
 #include "ic0.h"
 #include "ic_api.h"
 #include "icpp_hooks.h"
@@ -141,6 +143,18 @@ static void native_oneway_call() {
   ic0_call_cycles_add128(0, 1000);
   if (ic0_call_perform() != 0) ICPP_HOOKS::trap("call_perform failed");
 }
+// A call with a callback, by hand: IC_API::calls_in_flight does not count it
+static void native_raw_callback(uintptr_t) {}
+static void native_raw_call_then_trap() {
+  const uint8_t callee[] = {0, 0, 0, 0, 0, 0, 0, 2, 1, 1};
+  const char *method = "native_raw";
+  uintptr_t fun = reinterpret_cast<uintptr_t>(&native_raw_callback);
+  ic0_call_new((uintptr_t)callee, sizeof(callee), (uintptr_t)method, 10, fun, 0,
+               fun, 0);
+  if (ic0_call_perform() != 0) ICPP_HOOKS::trap("call_perform failed");
+  ICPP_HOOKS::trap("traps after a raw call");
+}
+static void native_drain_in_message() { global_mockIC->drain(); }
 static void native_oneway_then_reply() {
   native_oneway_call();
   native_raw_reply();
@@ -2056,6 +2070,19 @@ int main() {
     mockIC.drain();
     mockIC.set_auto_drain(true);
   }
+  // Another call is in flight: a raw call that is dropped leaves its count
+  add_calls_in_flight(1);
+  mockIC.run_trap_test("native_raw_call_then_trap", native_raw_call_then_trap,
+                       "4449444c0000", silent_on_trap, my_principal,
+                       "traps after a raw call");
+  if (IC_API::calls_in_flight() != 1) {
+    std::cout << "FAIL: a raw call must not change calls_in_flight\n";
+    return 1;
+  }
+  add_calls_in_flight(-1);
+  mockIC.run_trap_test("native_drain_in_message", native_drain_in_message,
+                       "4449444c0000", silent_on_trap, my_principal,
+                       "a message is running");
 
   // Timer-family guards: refused in query & inspect_message entries
   mockIC.run_trap_test("native_set_timer_from_query",

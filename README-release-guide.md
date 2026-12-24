@@ -233,6 +233,11 @@ It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
 of that name, and fails when that tag does not exist. To fuzz another
 icpp-candid ref, add `-f icpp-candid-ref=<ref>`.
 
+A run uses the workflow of its `--ref`, and up to v7.6.0 that workflow shows a
+crash in public. So never run it on a tag or branch without
+`test/fuzz/crash-recipients.txt`: to fuzz an older icpp-candid, use
+`--ref main -f icpp-candid-ref=<tag>`.
+
 A crash blocks the release. [Open it](#open-a-crash-that-ci-found) and check
 whether the last release crashes on the input too. If it does and the crash is a
 vulnerability, follow [Security vulnerabilities](#security-vulnerabilities)

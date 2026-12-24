@@ -59,7 +59,8 @@ by section, in order. This skill only lists what is easy to get wrong.
 - **`/code-review ultra`** is billed and only the maintainer can start it: ask
   them to, on each review PR.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`
-  once on each review PR, and go on when it is rate-limited.
+  once on each review PR, and go on when it is rate-limited. Do not request it
+  when the release fixes a vulnerability whose advisory is not published yet.
 - **A fix that merges moves the commits to tag:** CI, with its upgrade test,
   the sibling verification and the long fuzz run, if chosen, must pass again
   on the new commits. After a skipped fuzz run, recommend again when the fix

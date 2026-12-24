@@ -75,6 +75,8 @@ The source code is open source and available at:
   not block a merge: when it is rate-limited or slow, the pull request merges
   on the clean reviews above, and says so.
 - The pull request lists each review's findings and what was done about them.
+  A vulnerability in a released version stays out of it: see
+  [Security vulnerabilities](README-release-guide.md#security-vulnerabilities).
 - A change to `CLAUDE.md` or to the skills in `.claude/skills/` also gets a
   prompt audit (`/claude-api prompt-audit`).
 - A release gets two deeper reviews on top: see the

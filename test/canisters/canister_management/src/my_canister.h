@@ -8,6 +8,10 @@ void seed_wasi_random()
     WASM_SYMBOL_EXPORTED("canister_update seed_wasi_random");
 void wasi_random() WASM_SYMBOL_EXPORTED("canister_query wasi_random");
 void create_canister() WASM_SYMBOL_EXPORTED("canister_update create_canister");
+void status_with_timeout()
+    WASM_SYMBOL_EXPORTED("canister_update status_with_timeout");
+void create_with_timeout()
+    WASM_SYMBOL_EXPORTED("canister_update create_with_timeout");
 void canister_status() WASM_SYMBOL_EXPORTED("canister_update canister_status");
 void ecdsa() WASM_SYMBOL_EXPORTED("canister_update ecdsa");
 void schnorr() WASM_SYMBOL_EXPORTED("canister_update schnorr");

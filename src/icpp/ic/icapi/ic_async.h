@@ -328,6 +328,7 @@ void icpp_rethrow_trap(std::coroutine_handle<> chain);
 struct IC_PromiseBase {
   std::coroutine_handle<> root;         // the IC_Async of the chain
   std::coroutine_handle<> continuation; // the coroutine awaiting this task
+  std::optional<uint32_t> call_timeout; // IC_Management::with_timeout
 #if !defined(__wasm__)  // native: the same layout with or without exceptions
   bool trapped = false; // stored a trap: suspends at the final suspend point
   void unhandled_exception() {
@@ -441,6 +442,7 @@ public:
   }
 
 private:
+  friend class IC_Management;
   explicit IC_Task(std::coroutine_handle<promise_type> h) : m_h(h) {}
   std::coroutine_handle<promise_type> m_h;
 };

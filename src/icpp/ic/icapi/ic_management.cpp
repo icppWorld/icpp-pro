@@ -22,6 +22,37 @@ constexpr uint64_t HTTP_CANDID_OVERHEAD_RESERVE_BYTES = 1024;
 
 CandidTypePrincipal management() { return CandidTypePrincipal{"aaaaa-aa"}; }
 
+// co_await CallTimeout{} in a helper: the timeout IC_Management::with_timeout
+// set for it, if any. It never suspends.
+struct CallTimeout {
+  std::optional<uint32_t> seconds;
+  bool await_ready() const noexcept { return false; }
+  template <IC_Promise P>
+  bool await_suspend(std::coroutine_handle<P> helper) noexcept {
+    seconds = helper.promise().call_timeout;
+    return false;
+  }
+  std::optional<uint32_t> await_resume() const noexcept { return seconds; }
+};
+
+IC_Call bounded_wait(std::optional<uint32_t> timeout,
+                     const std::string &method) {
+  IC_Call call = IC_Call::bounded_wait(management(), method);
+  if (timeout) call.change_timeout(*timeout);
+  return call;
+}
+
+// For a call that attaches cycles: see the top of ic_management.h
+IC_Call unbounded_wait(std::optional<uint32_t> timeout,
+                       const std::string &method) {
+  if (timeout) {
+    IC_API::trap("IC_Management::with_timeout: " + method +
+                 " attaches cycles, which a timeout could lose, so its call "
+                 "has no timeout");
+  }
+  return IC_Call::unbounded_wait(management(), method, IC_TrustedCallee{});
+}
+
 IC_CallError sign_cost_error(IC_API::SignCostError e) {
   IC_CallError error;
   error.kind = IC_CallError::Kind::SignCostFailed;
@@ -431,11 +462,12 @@ CandidTypeVariant snapshot_data_kind(const IC_SnapshotData &kind,
 
 // A call with argument record { canister_id } and an empty reply
 IC_Task<IC_CallResult<void>>
-call_for_canister(const char *method, CandidTypePrincipal canister_id) {
+call_for_canister(std::optional<uint32_t> timeout, const char *method,
+                  CandidTypePrincipal canister_id) {
   CandidTypeRecord arg;
   arg.append("canister_id", canister_id);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), method).with_arg(arg);
+      co_await bounded_wait(timeout, method).with_arg(arg);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
 }
@@ -450,7 +482,7 @@ CandidTypePrincipal canister_self() {
 
 IC_Task<IC_CallResult<IC_Blob>> IC_Management::raw_rand() {
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "raw_rand");
+      co_await bounded_wait(co_await CallTimeout{}, "raw_rand");
   if (!r) co_return r.error();
   IC_Blob bytes;
   r->decode(CandidTypeVecNat8{&bytes});
@@ -458,7 +490,9 @@ IC_Task<IC_CallResult<IC_Blob>> IC_Management::raw_rand() {
 }
 
 IC_Task<IC_CallResult<void>> IC_Management::seed_wasi_random() {
-  IC_CallResult<IC_Blob> r = co_await raw_rand();
+  std::optional<uint32_t> timeout = co_await CallTimeout{};
+  IC_CallResult<IC_Blob> r =
+      co_await (timeout ? with_timeout(*timeout, raw_rand()) : raw_rand());
   if (!r) co_return r.error();
   raw_init_seed(r->data(), r->size());
   co_return IC_CallResult<void>{};
@@ -478,8 +512,7 @@ IC_Management::create_canister(IC_CanisterSettings settings,
              CandidTypeOptNat64{ic0_canister_version()});
 
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::unbounded_wait(management(), "create_canister",
-                                       IC_TrustedCallee{})
+      co_await unbounded_wait(co_await CallTimeout{}, "create_canister")
           .with_arg(arg)
           .with_cycles(IC_API::cost_create_canister() + extra_cycles);
   if (!r) co_return r.error();
@@ -495,7 +528,7 @@ IC_Management::canister_status(CandidTypePrincipal canister_id) {
   CandidTypeRecord arg;
   arg.append("canister_id", canister_id);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "canister_status")
+      co_await bounded_wait(co_await CallTimeout{}, "canister_status")
           .with_arg(arg);
   if (!r) co_return r.error();
 
@@ -622,7 +655,7 @@ IC_Management::update_settings(CandidTypePrincipal canister_id,
   arg.append("sender_canister_version",
              CandidTypeOptNat64{ic0_canister_version()});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "update_settings")
+      co_await bounded_wait(co_await CallTimeout{}, "update_settings")
           .with_arg(arg);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
@@ -630,17 +663,20 @@ IC_Management::update_settings(CandidTypePrincipal canister_id,
 
 IC_Task<IC_CallResult<void>>
 IC_Management::start_canister(CandidTypePrincipal canister_id) {
-  co_return co_await call_for_canister("start_canister", canister_id);
+  co_return co_await call_for_canister(co_await CallTimeout{}, "start_canister",
+                                       canister_id);
 }
 
 IC_Task<IC_CallResult<void>>
 IC_Management::stop_canister(CandidTypePrincipal canister_id) {
-  co_return co_await call_for_canister("stop_canister", canister_id);
+  co_return co_await call_for_canister(co_await CallTimeout{}, "stop_canister",
+                                       canister_id);
 }
 
 IC_Task<IC_CallResult<void>>
 IC_Management::delete_canister(CandidTypePrincipal canister_id) {
-  co_return co_await call_for_canister("delete_canister", canister_id);
+  co_return co_await call_for_canister(co_await CallTimeout{},
+                                       "delete_canister", canister_id);
 }
 
 IC_Task<IC_CallResult<void>>
@@ -650,8 +686,7 @@ IC_Management::deposit_cycles(CandidTypePrincipal canister_id,
   arg.append("canister_id", canister_id);
   // The attached cycles are what is deposited, so the call must not time out
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::unbounded_wait(management(), "deposit_cycles",
-                                       IC_TrustedCallee{})
+      co_await unbounded_wait(co_await CallTimeout{}, "deposit_cycles")
           .with_arg(arg)
           .with_cycles(cycles);
   if (!r) co_return r.error();
@@ -670,7 +705,7 @@ IC_Management::install_code(CandidTypePrincipal canister_id,
   args.append("sender_canister_version",
               CandidTypeOptNat64{ic0_canister_version()});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "install_code")
+      co_await bounded_wait(co_await CallTimeout{}, "install_code")
           .with_arg(args);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
@@ -682,13 +717,14 @@ IC_Management::upload_chunk(CandidTypePrincipal canister_id, IC_Blob chunk) {
   arg.append("canister_id", canister_id);
   arg.append("chunk", CandidTypeVecNat8{chunk});
   co_return co_await call_for_blob(
-      IC_Call::bounded_wait(management(), "upload_chunk").with_arg(arg),
+      bounded_wait(co_await CallTimeout{}, "upload_chunk").with_arg(arg),
       "hash");
 }
 
 IC_Task<IC_CallResult<void>>
 IC_Management::clear_chunk_store(CandidTypePrincipal canister_id) {
-  co_return co_await call_for_canister("clear_chunk_store", canister_id);
+  co_return co_await call_for_canister(co_await CallTimeout{},
+                                       "clear_chunk_store", canister_id);
 }
 
 IC_Task<IC_CallResult<std::vector<IC_Blob>>>
@@ -696,7 +732,7 @@ IC_Management::stored_chunks(CandidTypePrincipal canister_id) {
   CandidTypeRecord arg;
   arg.append("canister_id", canister_id);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "stored_chunks")
+      co_await bounded_wait(co_await CallTimeout{}, "stored_chunks")
           .with_arg(arg);
   if (!r) co_return r.error();
   // vec record { hash : blob }
@@ -724,7 +760,7 @@ IC_Task<IC_CallResult<void>> IC_Management::install_chunked_code(
   args.append("sender_canister_version",
               CandidTypeOptNat64{ic0_canister_version()});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "install_chunked_code")
+      co_await bounded_wait(co_await CallTimeout{}, "install_chunked_code")
           .with_arg(args);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
@@ -737,7 +773,7 @@ IC_Management::uninstall_code(CandidTypePrincipal canister_id) {
   arg.append("sender_canister_version",
              CandidTypeOptNat64{ic0_canister_version()});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "uninstall_code")
+      co_await bounded_wait(co_await CallTimeout{}, "uninstall_code")
           .with_arg(arg);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
@@ -750,7 +786,7 @@ IC_Management::canister_metadata(CandidTypePrincipal canister_id,
   arg.append("canister_id", canister_id);
   arg.append("name", CandidTypeText{name});
   co_return co_await call_for_blob(
-      IC_Call::bounded_wait(management(), "canister_metadata").with_arg(arg),
+      bounded_wait(co_await CallTimeout{}, "canister_metadata").with_arg(arg),
       "value");
 }
 
@@ -762,7 +798,7 @@ IC_Management::canister_info(CandidTypePrincipal canister_id,
   arg.append("num_requested_changes",
              CandidTypeOptNat64{num_requested_changes});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "canister_info")
+      co_await bounded_wait(co_await CallTimeout{}, "canister_info")
           .with_arg(arg);
   if (!r) co_return r.error();
 
@@ -804,7 +840,7 @@ IC_Management::take_canister_snapshot(CandidTypePrincipal canister_id,
   arg.append("sender_canister_version",
              CandidTypeOptNat64{ic0_canister_version()});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "take_canister_snapshot")
+      co_await bounded_wait(co_await CallTimeout{}, "take_canister_snapshot")
           .with_arg(arg);
   if (!r) co_return r.error();
   IC_Snapshot snapshot;
@@ -821,7 +857,7 @@ IC_Management::load_canister_snapshot(CandidTypePrincipal canister_id,
   arg.append("sender_canister_version",
              CandidTypeOptNat64{ic0_canister_version()});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "load_canister_snapshot")
+      co_await bounded_wait(co_await CallTimeout{}, "load_canister_snapshot")
           .with_arg(arg);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
@@ -832,7 +868,7 @@ IC_Management::list_canister_snapshots(CandidTypePrincipal canister_id) {
   CandidTypeRecord arg;
   arg.append("canister_id", canister_id);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "list_canister_snapshots")
+      co_await bounded_wait(co_await CallTimeout{}, "list_canister_snapshots")
           .with_arg(arg);
   if (!r) co_return r.error();
   std::vector<IC_Snapshot> snapshots;
@@ -853,7 +889,7 @@ IC_Management::delete_canister_snapshot(CandidTypePrincipal canister_id,
   arg.append("canister_id", canister_id);
   arg.append("snapshot_id", CandidTypeVecNat8{snapshot_id});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "delete_canister_snapshot")
+      co_await bounded_wait(co_await CallTimeout{}, "delete_canister_snapshot")
           .with_arg(arg);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
@@ -866,8 +902,8 @@ IC_Management::read_canister_snapshot_metadata(CandidTypePrincipal canister_id,
   arg.append("canister_id", canister_id);
   arg.append("snapshot_id", CandidTypeVecNat8{snapshot_id});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(),
-                                     "read_canister_snapshot_metadata")
+      co_await bounded_wait(co_await CallTimeout{},
+                            "read_canister_snapshot_metadata")
           .with_arg(arg);
   if (!r) co_return r.error();
 
@@ -956,7 +992,7 @@ IC_Management::read_canister_snapshot_data(CandidTypePrincipal canister_id,
   arg.append("snapshot_id", CandidTypeVecNat8{snapshot_id});
   arg.append("kind", snapshot_data_kind(kind, true));
   co_return co_await call_for_blob(
-      IC_Call::bounded_wait(management(), "read_canister_snapshot_data")
+      bounded_wait(co_await CallTimeout{}, "read_canister_snapshot_data")
           .with_arg(arg),
       "chunk");
 }
@@ -994,7 +1030,7 @@ IC_Management::upload_canister_snapshot_metadata(
                    *metadata.on_low_wasm_memory_hook_status)}});
   }
   co_return co_await call_for_blob(
-      IC_Call::bounded_wait(management(), "upload_canister_snapshot_metadata")
+      bounded_wait(co_await CallTimeout{}, "upload_canister_snapshot_metadata")
           .with_arg(arg),
       "snapshot_id");
 }
@@ -1008,8 +1044,8 @@ IC_Task<IC_CallResult<void>> IC_Management::upload_canister_snapshot_data(
   arg.append("kind", snapshot_data_kind(kind, false));
   arg.append("chunk", CandidTypeVecNat8{chunk});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(),
-                                     "upload_canister_snapshot_data")
+      co_await bounded_wait(co_await CallTimeout{},
+                            "upload_canister_snapshot_data")
           .with_arg(arg);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};
@@ -1032,7 +1068,7 @@ IC_Management::fetch_canister_logs(CandidTypePrincipal canister_id,
                    range}});
   }
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "fetch_canister_logs")
+      co_await bounded_wait(co_await CallTimeout{}, "fetch_canister_logs")
           .with_arg(arg);
   if (!r) co_return r.error();
   std::vector<uint64_t> idx, timestamp_nanos;
@@ -1056,7 +1092,7 @@ IC_Management::canister_metrics(CandidTypePrincipal canister_id) {
   CandidTypeRecord arg;
   arg.append("canister_id", canister_id);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "canister_metrics")
+      co_await bounded_wait(co_await CallTimeout{}, "canister_metrics")
           .with_arg(arg);
   if (!r) co_return r.error();
   IC_CanisterMetrics metrics;
@@ -1086,7 +1122,8 @@ IC_Management::subnet_info(CandidTypePrincipal subnet_id) {
   CandidTypeRecord arg;
   arg.append("subnet_id", subnet_id);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "subnet_info").with_arg(arg);
+      co_await bounded_wait(co_await CallTimeout{}, "subnet_info")
+          .with_arg(arg);
   if (!r) co_return r.error();
   IC_SubnetInfo info;
   CandidTypeRecord result;
@@ -1102,7 +1139,7 @@ IC_Management::subnet_metrics(CandidTypePrincipal subnet_id) {
   CandidTypeRecord arg;
   arg.append("subnet_id", subnet_id);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "subnet_metrics")
+      co_await bounded_wait(co_await CallTimeout{}, "subnet_metrics")
           .with_arg(arg);
   if (!r) co_return r.error();
   // Experimental in the IC: every field may be absent
@@ -1130,7 +1167,7 @@ IC_Management::node_metrics_history(CandidTypePrincipal subnet_id,
   arg.append("start_at_timestamp_nanos",
              CandidTypeNat64{start_at_timestamp_nanos});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(), "node_metrics_history")
+      co_await bounded_wait(co_await CallTimeout{}, "node_metrics_history")
           .with_arg(arg);
   if (!r) co_return r.error();
   // vec record { timestamp_nanos : nat64; node_metrics : vec node_metrics }
@@ -1176,7 +1213,7 @@ IC_Task<IC_CallResult<IC_PublicKey>> IC_Management::ecdsa_public_key(
   arg.append("derivation_path", CandidTypeVecBlob{derivation_path});
   arg.append("key_id", ecdsa_key_id(key));
   co_return co_await call_for_public_key(
-      IC_Call::bounded_wait(management(), "ecdsa_public_key").with_arg(arg));
+      bounded_wait(co_await CallTimeout{}, "ecdsa_public_key").with_arg(arg));
 }
 
 IC_Task<IC_CallResult<IC_Blob>>
@@ -1191,12 +1228,11 @@ IC_Management::sign_with_ecdsa(IC_Blob message_hash,
   arg.append("message_hash", CandidTypeVecNat8{message_hash});
   arg.append("derivation_path", CandidTypeVecBlob{derivation_path});
   arg.append("key_id", ecdsa_key_id(key));
-  co_return co_await call_for_blob(IC_Call::unbounded_wait(management(),
-                                                           "sign_with_ecdsa",
-                                                           IC_TrustedCallee{})
-                                       .with_arg(arg)
-                                       .with_cycles(cost.cycles),
-                                   "signature");
+  co_return co_await call_for_blob(
+      unbounded_wait(co_await CallTimeout{}, "sign_with_ecdsa")
+          .with_arg(arg)
+          .with_cycles(cost.cycles),
+      "signature");
 }
 
 IC_Task<IC_CallResult<IC_PublicKey>> IC_Management::schnorr_public_key(
@@ -1208,7 +1244,7 @@ IC_Task<IC_CallResult<IC_PublicKey>> IC_Management::schnorr_public_key(
   arg.append("derivation_path", CandidTypeVecBlob{derivation_path});
   arg.append("key_id", schnorr_key_id(key));
   co_return co_await call_for_public_key(
-      IC_Call::bounded_wait(management(), "schnorr_public_key").with_arg(arg));
+      bounded_wait(co_await CallTimeout{}, "schnorr_public_key").with_arg(arg));
 }
 
 IC_Task<IC_CallResult<IC_Blob>> IC_Management::sign_with_schnorr(
@@ -1230,12 +1266,11 @@ IC_Task<IC_CallResult<IC_Blob>> IC_Management::sign_with_schnorr(
     arg.append("aux",
                CandidTypeOptVariant{CandidTypeVariant{"bip341", bip341}});
   }
-  co_return co_await call_for_blob(IC_Call::unbounded_wait(management(),
-                                                           "sign_with_schnorr",
-                                                           IC_TrustedCallee{})
-                                       .with_arg(arg)
-                                       .with_cycles(cost.cycles),
-                                   "signature");
+  co_return co_await call_for_blob(
+      unbounded_wait(co_await CallTimeout{}, "sign_with_schnorr")
+          .with_arg(arg)
+          .with_cycles(cost.cycles),
+      "signature");
 }
 
 IC_Task<IC_CallResult<IC_Blob>> IC_Management::vetkd_public_key(
@@ -1247,7 +1282,7 @@ IC_Task<IC_CallResult<IC_Blob>> IC_Management::vetkd_public_key(
   arg.append("context", CandidTypeVecNat8{context});
   arg.append("key_id", vetkd_key_id(key));
   co_return co_await call_for_blob(
-      IC_Call::bounded_wait(management(), "vetkd_public_key").with_arg(arg),
+      bounded_wait(co_await CallTimeout{}, "vetkd_public_key").with_arg(arg),
       "public_key");
 }
 
@@ -1264,12 +1299,11 @@ IC_Management::vetkd_derive_key(IC_Blob input, IC_Blob context,
   arg.append("context", CandidTypeVecNat8{context});
   arg.append("transport_public_key", CandidTypeVecNat8{transport_public_key});
   arg.append("key_id", vetkd_key_id(key));
-  co_return co_await call_for_blob(IC_Call::unbounded_wait(management(),
-                                                           "vetkd_derive_key",
-                                                           IC_TrustedCallee{})
-                                       .with_arg(arg)
-                                       .with_cycles(cost.cycles),
-                                   "encrypted_key");
+  co_return co_await call_for_blob(
+      unbounded_wait(co_await CallTimeout{}, "vetkd_derive_key")
+          .with_arg(arg)
+          .with_cycles(cost.cycles),
+      "encrypted_key");
 }
 
 namespace {
@@ -1396,8 +1430,7 @@ IC_Management::http_request(IC_HttpOutcallRequest request) {
                             : IC_API::HttpOutcallType::FullyReplicated)
           : IC_API::cost_http_request(request_size, max_response_bytes);
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::unbounded_wait(management(), "http_request",
-                                       IC_TrustedCallee{})
+      co_await unbounded_wait(co_await CallTimeout{}, "http_request")
           .with_arg(arg)
           .with_cycles(cycles);
   if (!r) co_return r.error();
@@ -1434,8 +1467,7 @@ IC_Management::flexible_http_request(IC_FlexibleHttpRequest request,
       http_budget(request_size, max_response_bytes,
                   IC_API::HttpOutcallType::Flexible, request.replication));
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::unbounded_wait(management(), "flexible_http_request",
-                                       IC_TrustedCallee{})
+      co_await unbounded_wait(co_await CallTimeout{}, "flexible_http_request")
           .with_arg(arg)
           .with_cycles(attached);
   if (!r) co_return r.error();
@@ -1566,8 +1598,8 @@ IC_Management::provisional_create_canister_with_cycles(
   arg.append("sender_canister_version",
              CandidTypeOptNat64{ic0_canister_version()});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(),
-                                     "provisional_create_canister_with_cycles")
+      co_await bounded_wait(co_await CallTimeout{},
+                            "provisional_create_canister_with_cycles")
           .with_arg(arg);
   if (!r) co_return r.error();
   std::string canister_id;
@@ -1584,8 +1616,8 @@ IC_Management::provisional_top_up_canister(CandidTypePrincipal canister_id,
   arg.append("canister_id", canister_id);
   arg.append("amount", CandidTypeNat{amount});
   IC_CallResult<IC_CallReply> r =
-      co_await IC_Call::bounded_wait(management(),
-                                     "provisional_top_up_canister")
+      co_await bounded_wait(co_await CallTimeout{},
+                            "provisional_top_up_canister")
           .with_arg(arg);
   if (!r) co_return r.error();
   co_return IC_CallResult<void>{};

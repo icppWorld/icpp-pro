@@ -544,14 +544,27 @@ uint64_t IC_API::time() {
 }
 
 uint64_t IC_API::set_timer(uint64_t delay_ns, std::function<void()> cb) {
+  return set_timer(delay_ns, std::move(cb), TimerCallback::SelfCall);
+}
+
+uint64_t IC_API::set_timer(uint64_t delay_ns, std::function<void()> cb,
+                           TimerCallback how) {
   check_timer_entry("IC_API::set_timer");
-  return IcTimers::instance().add_one_shot(delay_ns, std::move(cb));
+  return IcTimers::instance().add_one_shot(delay_ns, std::move(cb),
+                                           how == TimerCallback::Inline);
 }
 
 uint64_t IC_API::set_timer_recurring(uint64_t period_ns,
                                      std::function<void()> cb) {
+  return set_timer_recurring(period_ns, std::move(cb), TimerCallback::SelfCall);
+}
+
+uint64_t IC_API::set_timer_recurring(uint64_t period_ns,
+                                     std::function<void()> cb,
+                                     TimerCallback how) {
   check_timer_entry("IC_API::set_timer_recurring");
-  return IcTimers::instance().add_recurring(period_ns, std::move(cb));
+  return IcTimers::instance().add_recurring(period_ns, std::move(cb),
+                                            how == TimerCallback::Inline);
 }
 
 bool IC_API::cancel_timer(uint64_t id) {

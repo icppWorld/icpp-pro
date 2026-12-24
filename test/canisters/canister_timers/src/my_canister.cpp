@@ -4,6 +4,9 @@
 //                                g_one_shot_count after a tiny delay.
 // - start_recurring(period_ns) : schedules a recurring timer that
 //                                increments g_recurring_count every period.
+// - start_recurring_inline(period_ns) : the same, with an inline callback.
+// - start_trapping_one_shot()  : schedules a one-shot whose callback traps.
+// - start_trapping_recurring(period_ns) : a recurring one that always traps.
 // - stop_timer(id)             : cancels a previously registered timer.
 // - get_*                      : query counters / registry size.
 // - reset_counts()             : zero counters and cancel all timers.
@@ -17,6 +20,7 @@
 
 uint64_t g_one_shot_count{0};
 uint64_t g_recurring_count{0};
+uint64_t g_inline_count{0};
 
 // One-shot delay used by start_one_shot. Zero so the deadline lands at "now"
 // and the next canister_global_timer tick will fire it.
@@ -43,6 +47,34 @@ void start_recurring() {
   ic_api.to_wire(CandidTypeNat64{id});
 }
 
+void start_recurring_inline() {
+  IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
+  uint64_t period_ns{0};
+  ic_api.from_wire(CandidTypeNat64{&period_ns});
+  uint64_t id = IC_API::set_timer_recurring(
+      period_ns, []() { ++g_inline_count; }, IC_API::TimerCallback::Inline);
+  ic_api.to_wire(CandidTypeNat64{id});
+}
+
+void start_trapping_one_shot() {
+  IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
+  ic_api.from_wire();
+  uint64_t id = IC_API::set_timer(ONE_SHOT_DELAY_NS, []() {
+    IC_API::trap("the one-shot callback traps on purpose");
+  });
+  ic_api.to_wire(CandidTypeNat64{id});
+}
+
+void start_trapping_recurring() {
+  IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
+  uint64_t period_ns{0};
+  ic_api.from_wire(CandidTypeNat64{&period_ns});
+  uint64_t id = IC_API::set_timer_recurring(period_ns, []() {
+    IC_API::trap("the recurring callback traps on purpose");
+  });
+  ic_api.to_wire(CandidTypeNat64{id});
+}
+
 void stop_timer() {
   IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
   uint64_t id{0};
@@ -56,6 +88,7 @@ void reset_counts() {
   ic_api.from_wire();
   g_one_shot_count = 0;
   g_recurring_count = 0;
+  g_inline_count = 0;
   // Cancel every registered timer too — the docstring at the top of this
   // file says reset_counts "zeros counters and cancels all timers", and
   // pytest scenarios depend on a clean registry between scenarios.
@@ -73,6 +106,12 @@ void get_recurring_count() {
   IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
   ic_api.from_wire();
   ic_api.to_wire(CandidTypeNat64{g_recurring_count});
+}
+
+void get_inline_count() {
+  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
+  ic_api.from_wire();
+  ic_api.to_wire(CandidTypeNat64{g_inline_count});
 }
 
 void get_timer_count() {

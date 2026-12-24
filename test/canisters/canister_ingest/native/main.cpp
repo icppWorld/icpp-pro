@@ -21,7 +21,7 @@
 #include "ic0.h"
 // clang-format on
 
-// The weak default canister_pre_upgrade of ic_async.cpp
+// The weak default canister_pre_upgrade of ic_timers.cpp
 void icpp_default_pre_upgrade() WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
 
 namespace {

@@ -95,6 +95,35 @@ IC_Async canister_status_async() {
 }
 void canister_status() { canister_status_async(); }
 
+// '(canister_id, timeout in seconds)' -> '("running")', or the error
+IC_Async status_with_timeout_async() {
+  IC_API ic_api(CanisterUpdate{"status_with_timeout"}, false);
+  std::string canister_id;
+  uint32_t seconds{0};
+  CandidArgs args;
+  args.append(CandidTypePrincipal{&canister_id});
+  args.append(CandidTypeNat32{&seconds});
+  ic_api.from_wire(args);
+  IC_CallResult<IC_CanisterStatus> r = co_await IC_Management::with_timeout(
+      seconds,
+      IC_Management::canister_status(CandidTypePrincipal{canister_id}));
+  ic_api.to_wire(CandidTypeText{!r ? error_text(r.error())
+                                : r->status == IC_API::CanisterStatus::Running
+                                    ? "running"
+                                    : "not running"});
+}
+void status_with_timeout() { status_with_timeout_async(); }
+
+// '()' -> trap: a call that attaches cycles has no timeout
+IC_Async create_with_timeout_async() {
+  IC_API ic_api(CanisterUpdate{"create_with_timeout"}, false);
+  ic_api.from_wire();
+  IC_CallResult<CandidTypePrincipal> r = co_await IC_Management::with_timeout(
+      10, IC_Management::create_canister());
+  ic_api.to_wire(CandidTypeText{r ? "created" : error_text(r.error())});
+}
+void create_with_timeout() { create_with_timeout_async(); }
+
 // '(key_name, message_hash)' -> '(public_key, signature)'
 IC_Async ecdsa_async() {
   IC_API ic_api(CanisterUpdate{"ecdsa"}, false);

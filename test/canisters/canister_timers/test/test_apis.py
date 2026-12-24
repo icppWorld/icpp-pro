@@ -211,3 +211,65 @@ def test__reset_counts_cancels_recurring_timer(network: str, principal: str) -> 
         f"recurring timer leaked across reset: count grew to "
         f"{after_reset_count} after reset_counts"
     )
+
+
+def _start(network: str, method: str, argument: str = "()") -> int:
+    timer_id = _parse_nat64(
+        call_canister_api(
+            icp_yaml_path=ICP_YAML_PATH,
+            canister_name=CANISTER_NAME,
+            canister_method=method,
+            canister_argument=argument,
+            network=network,
+        )
+    )
+    assert timer_id > 0
+    return timer_id
+
+
+def test__trapping_callback_does_not_stop_the_other_timers(
+    network: str, principal: str
+) -> None:
+    """A callback that traps rolls back only its own message. In icpp-pro 7.5.0
+    it stopped every timer of the canister."""
+    _reset(network)
+    _start(network, "start_recurring", "(1_000_000_000 : nat64)")
+    _start(network, "start_trapping_one_shot")
+
+    # The trapped one-shot is dropped: only the recurring timer is left
+    timers = _poll_count(network, "get_timer_count", lambda c: c == 1)
+    assert timers == 1, f"the trapped one-shot is still registered ({timers})"
+    dropped_at = _poll_count(network, "get_recurring_count", lambda c: c >= 0)
+    count = _poll_count(
+        network, "get_recurring_count", lambda c: c >= dropped_at + 3, timeout_s=20.0
+    )
+    assert count >= dropped_at + 3, f"stuck at {count} after the one-shot trapped"
+
+    # A recurring timer that always traps, next to it, stays registered
+    _start(network, "start_trapping_recurring", "(1_000_000_000 : nat64)")
+    count = _poll_count(network, "get_recurring_count", lambda c: c >= 0)
+    later = _poll_count(
+        network, "get_recurring_count", lambda c: c >= count + 4, timeout_s=20.0
+    )
+    assert later >= count + 4, f"stuck at {later} next to a trapping recurring timer"
+    assert _poll_count(network, "get_timer_count", lambda c: c == 2) == 2
+    _reset(network)
+
+
+def test__inline_callback_fires(network: str, principal: str) -> None:
+    _reset(network)
+    _start(network, "start_recurring_inline", "(1_000_000_000 : nat64)")
+    count = _poll_count(network, "get_inline_count", lambda c: c >= 3, timeout_s=15.0)
+    assert count >= 3, f"expected >=3 inline firings, got {count}"
+    _reset(network)
+
+
+def test__timer_method_refuses_other_callers(network: str, principal: str) -> None:
+    # Also the controller: the method is only for the canister itself
+    response = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="__icpp_timer",
+        network=network,
+    )
+    assert "only the canister itself may call it" in response, response

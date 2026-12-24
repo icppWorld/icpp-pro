@@ -132,6 +132,21 @@ def test__canister_status_of_itself(network: str) -> None:
     assert "; module_hash=32 bytes;" in text, text
 
 
+def test__with_timeout(network: str) -> None:
+    me = get_canister_id(
+        canister_name=CANISTER, icp_yaml_path=ICP_YAML_PATH, network=network
+    )
+    ok = call(network, "status_with_timeout", f'(principal "{me}", 60 : nat32)')
+    assert ok == '("running")', ok
+    # A timeout of 0 loses the answer: SysUnknown (6). The IC may still answer
+    # in time, so another outcome than the reply is not certain
+    lost = call(network, "status_with_timeout", f'(principal "{me}", 0 : nat32)')
+    assert lost.startswith('("rej:6:') or lost == '("running")', lost
+    # A call that attaches cycles has no timeout to set
+    refused = call(network, "create_with_timeout")
+    assert "attaches cycles" in refused, refused
+
+
 def test__canister_status_rejected(network: str) -> None:
     # Of a principal that is not a canister: the IC rejects the call
     text = canister_status(network, "2vxsx-fae")

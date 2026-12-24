@@ -111,6 +111,45 @@ static void native_set_timer_from_query() {
   (void)IC_API::set_timer(1000000000, []() {});
 }
 
+// Item by item what the IC refuses once a call was answered, and what it rolls
+// back when the message traps
+static void native_raw_reply() {
+  const uint8_t empty[] = {'D', 'I', 'D', 'L', 0, 0};
+  ic0_msg_reply_data_append((uintptr_t)empty, sizeof(empty));
+  ic0_msg_reply();
+}
+static void native_raw_reject() { ic0_msg_reject((uintptr_t)"no", 2); }
+static void native_append_after_reply() {
+  native_raw_reply();
+  const uint8_t more[] = {1};
+  ic0_msg_reply_data_append((uintptr_t)more, sizeof(more)); // must trap
+}
+static void native_reply_after_reject() {
+  native_raw_reject();
+  ic0_msg_reply(); // must trap
+}
+static void native_reject_after_reply() {
+  native_raw_reply();
+  native_raw_reject(); // must trap
+}
+// A oneway call with cycles, by hand: no callbacks
+static void native_oneway_call() {
+  const uint8_t callee[] = {0, 0, 0, 0, 0, 0, 0, 2, 1, 1}; // another canister
+  const char *method = "native_oneway";
+  ic0_call_new((uintptr_t)callee, sizeof(callee), (uintptr_t)method, 13,
+               UINT32_MAX, 0, UINT32_MAX, 0);
+  ic0_call_cycles_add128(0, 1000);
+  if (ic0_call_perform() != 0) ICPP_HOOKS::trap("call_perform failed");
+}
+static void native_oneway_then_reply() {
+  native_oneway_call();
+  native_raw_reply();
+}
+static void native_oneway_reply_then_trap() {
+  native_oneway_then_reply();
+  ICPP_HOOKS::trap("traps after a oneway call and a reply");
+}
+
 // Appends the reply (), and does not send it
 static void native_appends_no_reply() {
   IC_API ic_api(CanisterQuery{"native_appends_no_reply"}, false);
@@ -1983,6 +2022,40 @@ int main() {
   // get_caller returns the real caller in heartbeat/timer entries
   mockIC.run_test("native_caller_in_heartbeat", native_caller_in_heartbeat,
                   "4449444c0000", "", silent_on_trap, my_principal);
+
+  // Once a call was answered, it cannot be answered again
+  mockIC.run_trap_test("native_append_after_reply", native_append_after_reply,
+                       "4449444c0000", silent_on_trap, my_principal,
+                       "already answered");
+  mockIC.run_trap_test("native_reply_after_reject", native_reply_after_reject,
+                       "4449444c0000", silent_on_trap, my_principal,
+                       "already answered");
+  mockIC.run_trap_test("native_reject_after_reply", native_reject_after_reply,
+                       "4449444c0000", silent_on_trap, my_principal,
+                       "already answered");
+  // A trap drops the calls and the answer of its message
+  {
+    mockIC.set_auto_drain(false);
+    const __uint128_t balance = mockIC.get_canister_self_cycle_balance();
+    MockIC::CallHandle trapped = mockIC.start_call(
+        "native_oneway_reply_then_trap", native_oneway_reply_then_trap,
+        "4449444c0000", my_principal);
+    if (mockIC.pending_calls() != 0 || !mockIC.was_rejected(trapped) ||
+        mockIC.get_canister_self_cycle_balance() != balance) {
+      std::cout << "FAIL: a trap must drop the calls and the reply\n";
+      return 1;
+    }
+    MockIC::CallHandle replied =
+        mockIC.start_call("native_oneway_then_reply", native_oneway_then_reply,
+                          "4449444c0000", my_principal);
+    if (mockIC.pending_calls() != 1 || mockIC.was_rejected(replied) ||
+        mockIC.get_canister_self_cycle_balance() != balance - 1000) {
+      std::cout << "FAIL: without a trap, the call is queued\n";
+      return 1;
+    }
+    mockIC.drain();
+    mockIC.set_auto_drain(true);
+  }
 
   // Timer-family guards: refused in query & inspect_message entries
   mockIC.run_trap_test("native_set_timer_from_query",

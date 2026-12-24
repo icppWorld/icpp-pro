@@ -456,15 +456,6 @@ void icpp_yield() {
   ic0_msg_reply();
 }
 
-// A canister that makes calls refuses to upgrade while calls are in flight.
-// Weak: a canister_pre_upgrade of the canister itself takes precedence, and
-// its IC_API(CanisterPreUpgrade{...}) runs the same check.
-__attribute__((weak)) void icpp_default_pre_upgrade()
-    WASM_SYMBOL_EXPORTED("canister_pre_upgrade");
-__attribute__((weak)) void icpp_default_pre_upgrade() {
-  icpp_check_no_calls_in_flight();
-}
-
 // ---------------------------------------------------------------------------
 // IC_Async, IC_CallResult, IC_CallReply, IC_CallError
 

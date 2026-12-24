@@ -41,7 +41,7 @@ extern "C" void icpp_timer_callback(uintptr_t env) {
 }
 
 void icpp_timer() {
-  if (reject_unless_self("__icpp_timer")) return;
+  if (icpp_reject_unless_self("__icpp_timer")) return;
   uint64_t id{0};
   if (ic0_msg_arg_data_size() != sizeof(id)) {
     IC_API::trap("__icpp_timer: the argument is not a timer id");
@@ -52,7 +52,7 @@ void icpp_timer() {
     IC_API ic_api(CanisterGlobalTimer{"canister_global_timer"}, false);
     IcTimers::instance().run_called(id);
   }
-  reply_empty();
+  icpp_reply_empty();
 }
 
 IcTimers &IcTimers::instance() {
@@ -136,7 +136,7 @@ void IcTimers::index_at(Stored &stored, uint64_t at_ns) {
 // a one-shot must neither get lost nor run twice.
 bool IcTimers::call_timer(uint64_t id) {
   static constexpr char method[] = "__icpp_timer";
-  std::vector<uint8_t> self = canister_self_bytes();
+  std::vector<uint8_t> self = icpp_canister_self_bytes();
   uintptr_t fun = reinterpret_cast<uintptr_t>(&icpp_timer_callback);
   uintptr_t env = static_cast<uint32_t>(id);
   ic0_call_new(reinterpret_cast<uintptr_t>(self.data()), (uint32_t)self.size(),

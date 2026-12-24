@@ -7,11 +7,11 @@
 #include <cstdint>
 #include <vector>
 
-std::vector<uint8_t> canister_self_bytes();
+std::vector<uint8_t> icpp_canister_self_bytes();
 
 // Rejects the call unless the canister itself made it. True when it rejected:
 // the method then returns at once.
-bool reject_unless_self(const char *method);
+bool icpp_reject_unless_self(const char *method);
 
 // Replies with an empty Candid argument list: ().
-void reply_empty();
+void icpp_reply_empty();

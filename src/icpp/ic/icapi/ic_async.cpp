@@ -446,8 +446,8 @@ IC_Yield IC_API::yield_fresh_budget() {
 // The method yield_fresh_budget calls. Only the canister itself may call it.
 void icpp_yield() WASM_SYMBOL_EXPORTED("canister_update __icpp_yield");
 void icpp_yield() {
-  if (reject_unless_self("__icpp_yield")) return;
-  reply_empty();
+  if (icpp_reject_unless_self("__icpp_yield")) return;
+  icpp_reply_empty();
 }
 
 // ---------------------------------------------------------------------------

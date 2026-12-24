@@ -316,9 +316,9 @@ void ic0_canister_self_copy(uintptr_t dst, uint32_t off, uint32_t size) {
   }
 
   uint8_t *bytes = reinterpret_cast<uint8_t *>(dst);
-  const std::vector<uint8_t> &canister_self_bytes =
+  const std::vector<uint8_t> &icpp_canister_self_bytes =
       canister_self.get_v_bytes().vec_uint8_t();
-  std::copy(canister_self_bytes.begin(), canister_self_bytes.end(),
+  std::copy(icpp_canister_self_bytes.begin(), icpp_canister_self_bytes.end(),
             bytes + off);
 }
 

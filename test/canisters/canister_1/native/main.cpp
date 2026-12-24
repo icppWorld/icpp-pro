@@ -9,7 +9,6 @@
 
 // The Mock IC
 #include "current_entry.h"
-#include "global.h"
 #include "ic0.h"
 #include "ic_api.h"
 #include "icpp_hooks.h"

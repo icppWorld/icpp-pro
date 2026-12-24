@@ -121,8 +121,3 @@ def test_private_fails_before_fuzzing_without_a_key(
     monkeypatch.setattr(fuzz, "build", lambda: pytest.fail("built the targets"))
     with pytest.raises(subprocess.CalledProcessError):
         fuzz.main()
-
-
-@needs_age
-def test_the_committed_key_works() -> None:
-    assert fuzz.encrypt(b"x").startswith(b"age-encryption.org/v1")

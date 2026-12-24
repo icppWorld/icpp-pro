@@ -93,7 +93,8 @@ jobs:
         run: |
           make fuzz FUZZ_SECONDS="$FUZZ_SECONDS" FUZZ_ARGS=--private
 
-      # always(): a run that hits the job's time limit still keeps its crashes
+      # always(): a run that hits the job's time limit still keeps the crashes
+      # it found. Lost is only a slow input of the target that was still running
       - name: fuzz-crashes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

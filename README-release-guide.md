@@ -259,9 +259,9 @@ crash. That does not fail the run, but check it the same way: a slow input can
 be a vulnerability too. `fuzz-crashes` on a green run means there is one.
 
 Without the private key nobody can open a crash, so keep a backup of it. To
-replace the key, make a new one with `age-keygen -o <private key file>` and put
-its public key in `test/fuzz/crash-recipients.txt`; the old key still opens the
-older artifacts. The private key never goes into the repo, a CI secret, a log or
+replace the key, make a new one with `age-keygen -pq -o <private key file>` and
+put its public key, which starts with `age1pq1`, in
+`test/fuzz/crash-recipients.txt`; the old key still opens the older artifacts. The private key never goes into the repo, a CI secret, a log or
 a chat.
 
 ## Tag & publish

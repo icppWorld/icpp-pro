@@ -233,9 +233,10 @@ It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
 of that name, and fails when that tag does not exist. To fuzz another
 icpp-candid ref, add `-f icpp-candid-ref=<ref>`.
 
-A crash blocks the release. First check whether the last release crashes on the
-input too. If it does and the crash is a vulnerability, download the input,
-delete the run (`gh run delete <run id> -R icppWorld/icpp-pro`) and follow
+A crash blocks the release. First check, at once because the run is public,
+whether the last release crashes on the input too. If it does and the crash is a
+vulnerability, download the input, delete the run
+(`gh run delete <run id> -R icppWorld/icpp-pro`) and follow
 [Security vulnerabilities](#security-vulnerabilities) instead of the rest of
 this paragraph. Download the input from the run's `fuzz-crashes` artifact, fix
 the bug in icpp-candid and keep the input in `test/fuzz/regressions/`. Put the
@@ -379,12 +380,15 @@ project, the first public push of a fix, and each publication of an advisory.
    release, and an advisory of its own that names the same CVE.
 6. **Publish the advisory** once our canisters are upgraded and, when the flaw
    reaches llama_cpp_canister or email-canister, their fixed releases are out,
-   but no later than 14 days after the release of step 4. For another project's
-   flaw, wait also until that project has published it or agrees. Set the fixed
-   version first, else users are told of the flaw with nothing to upgrade to.
-   Tell users to install the fixed version, and to rebuild and upgrade their
-   canisters: a new package alone does not fix a deployed canister. Then add the
-   advisory's link and its CVE to the release notes in icpp-docs.
+   but no later than 14 days after the release of step 4: on that day, publish
+   it even when one of those releases is not out yet, and say in it which
+   canisters have no fixed release. Another project's flaw has no such deadline:
+   wait until that project has published it or agrees, or, when it does not
+   answer, until the maintainer decides. Set the fixed version first, else users
+   are told of the flaw with nothing to upgrade to. Tell users to install the
+   fixed version, and to rebuild and upgrade their canisters: a new package
+   alone does not fix a deployed canister. Then add the advisory's link and its
+   CVE to the release notes in icpp-docs.
 
 ## Follow up steps
 

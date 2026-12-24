@@ -22,13 +22,11 @@ inline uint64_t saturating_add_u64(uint64_t a, uint64_t b) {
 }
 } // namespace
 
-// The reply and reject callback of a call of __icpp_timer. env is the timer's
-// id, on the heap: an env has 32 bits on the IC, an id 64.
+// The reply and reject callback of a call of __icpp_timer. env has the low 32
+// bits of the timer's id, and no pointer: a response that arrives after an
+// upgrade, which a canister_pre_upgrade without an IC_API does not refuse, must
+// not touch the new heap.
 extern "C" void icpp_timer_callback(uintptr_t env) {
-  uint64_t *p_id = reinterpret_cast<uint64_t *>(env);
-  uint64_t id = *p_id;
-  delete p_id;
-  add_calls_in_flight(-1);
 
   // A trap and the refusal of a canister that is stopping have the same reject
   // code. When the canister is not running, take it for a refusal: a one-shot
@@ -39,7 +37,7 @@ extern "C" void icpp_timer_callback(uintptr_t env) {
       static_cast<uint32_t>(IC_API::CanisterStatus::Running);
   uint32_t code = ic0_msg_reject_code();
   IcTimers::instance().call_done(
-      id,
+      static_cast<uint32_t>(env),
       code == SYS_TRANSIENT || (code != 0 && ic0_canister_status() != RUNNING));
 }
 
@@ -75,6 +73,7 @@ uint64_t IcTimers::insert(uint64_t deadline_ns, uint64_t period_ns,
   s.entry.run_inline = run_inline;
   s.it = it;
   m_by_id.emplace(id, std::move(s));
+  distrust_overdue_arming();
   arm_next();
   return id;
 }
@@ -97,6 +96,7 @@ bool IcTimers::cancel(uint64_t id) {
   if (sit->second.indexed) m_by_deadline.erase(sit->second.it);
   m_by_id.erase(sit);
   m_waiting.erase(id);
+  distrust_overdue_arming();
   arm_next();
   return true;
 }
@@ -112,6 +112,10 @@ void IcTimers::clear() {
   // skip here. After raw / custom interactions or dispatch edges the cache
   // may not reflect IC state; correctness beats saving one syscall.
   ic0_global_timer_set(0);
+}
+
+void IcTimers::distrust_overdue_arming() {
+  if (m_armed_deadline < ic0_time()) m_armed_deadline = 0;
 }
 
 void IcTimers::arm_next() {
@@ -134,19 +138,13 @@ void IcTimers::index_at(Stored &stored, uint64_t at_ns) {
 bool IcTimers::call_timer(uint64_t id) {
   static constexpr char method[] = "__icpp_timer";
   std::vector<uint8_t> self = canister_self_bytes();
-  uint64_t *p_id = new uint64_t(id);
   uintptr_t fun = reinterpret_cast<uintptr_t>(&icpp_timer_callback);
-  uintptr_t env = reinterpret_cast<uintptr_t>(p_id);
+  uintptr_t env = static_cast<uint32_t>(id);
   ic0_call_new(reinterpret_cast<uintptr_t>(self.data()), (uint32_t)self.size(),
                reinterpret_cast<uintptr_t>(method), sizeof(method) - 1, fun,
                env, fun, env);
   ic0_call_data_append(reinterpret_cast<uintptr_t>(&id), sizeof(id));
-  if (ic0_call_perform() != 0) {
-    delete p_id;
-    return false;
-  }
-  add_calls_in_flight(1);
-  return true;
+  return ic0_call_perform() == 0;
 }
 
 void IcTimers::run_called(uint64_t id) {
@@ -173,17 +171,21 @@ void IcTimers::run(uint64_t id) {
   }
 }
 
-void IcTimers::call_done(uint64_t id, bool never_ran) {
-  auto sit = m_by_id.find(id);
-  if (sit != m_by_id.end()) {
+void IcTimers::call_done(uint32_t low_id, bool never_ran) {
+  if (m_calls_open > 0) --m_calls_open;
+  // One step, until the canister has set 2^32 timers
+  for (uint64_t id = low_id; id < m_next_id; id += uint64_t{1} << 32) {
+    auto sit = m_by_id.find(id);
+    if (sit == m_by_id.end() || !sit->second.call_open) continue;
     sit->second.call_open = false;
     if (sit->second.entry.period_ns == 0) {
       if (never_ran) {
-        index_at(sit->second, sit->second.entry.deadline_ns);
+        index_at(sit->second, saturating_add_u64(ic0_time(), RETRY_DELAY_NS));
       } else {
         m_by_id.erase(sit); // it trapped, which rolled back its removal
       }
     }
+    break;
   }
 
   // There is room for another call now, so one waiting timer need not wait for
@@ -290,6 +292,7 @@ void IcTimers::dispatch_due(uint64_t now_ns) {
     can_call = can_call && call_timer(due.id);
     if (can_call) {
       sit->second.call_open = true;
+      ++m_calls_open;
       continue;
     }
     // Due again later, with the deadline it had

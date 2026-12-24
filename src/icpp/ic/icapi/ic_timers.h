@@ -76,10 +76,16 @@ public:
   // for, unless the timer was cancelled since.
   void run_called(uint64_t id);
 
-  // The response of that call arrived. never_ran: the IC refused the call, so
-  // a one-shot fires again; one that is still registered otherwise trapped,
-  // and is dropped.
-  void call_done(uint64_t id, bool never_ran);
+  // The response of that call arrived. low_id: the low 32 bits of the timer's
+  // id. never_ran: the IC refused the call, so a one-shot is tried again after
+  // RETRY_DELAY_NS; one that is still registered otherwise trapped, and is
+  // dropped.
+  void call_done(uint32_t low_id, bool never_ran);
+
+  // The calls of __icpp_timer without a response yet. They are not part of
+  // IC_API::calls_in_flight(), which would never be 0 in a callback; an upgrade
+  // waits for both.
+  uint32_t calls_open() const { return m_calls_open; }
 
   // Number of registered timers (for tests / introspection).
   std::size_t size() const;
@@ -95,7 +101,8 @@ private:
 
   // When a call of __icpp_timer can't be made - too few cycles, or a full
   // queue - its timer is due again after this delay, or as soon as another
-  // timer's call is done. Not right away: each try costs a message.
+  // timer's call is done. The same delay holds for a one-shot whose call was
+  // refused after it was made. Not right away: each try costs a message.
   static constexpr uint64_t RETRY_DELAY_NS = 10'000'000'000;
 
   struct Entry {
@@ -121,6 +128,9 @@ private:
   uint64_t insert(uint64_t deadline_ns, uint64_t period_ns,
                   std::function<void()> cb, bool run_inline);
   void arm_next();
+  // An inline callback that traps rolls m_armed_deadline back to the deadline
+  // that fired, while the IC's timer is off. Makes arm_next arm it again.
+  void distrust_overdue_arming();
   // Moves a timer to another place in the deadline index
   void index_at(Stored &stored, uint64_t at_ns);
   void run(uint64_t id);
@@ -130,6 +140,7 @@ private:
   std::unordered_map<uint64_t, Stored> m_by_id;
   uint64_t m_next_id{1};
   uint64_t m_armed_deadline{0};
+  uint32_t m_calls_open{0};
   // The timers whose call could not be made: see RETRY_DELAY_NS
   std::set<uint64_t> m_waiting;
 };

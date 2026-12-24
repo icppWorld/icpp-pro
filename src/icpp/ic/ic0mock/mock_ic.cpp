@@ -36,6 +36,9 @@
 #include <sstream>
 #include <utility>
 
+// Runs the callback of a timer: see ic_timers.h
+static constexpr char TIMER_METHOD[] = "__icpp_timer";
+
 MockIC::MockIC(const bool &exit_on_fail) {
   m_tests_total = 0;
   m_tests_failed = 0;
@@ -45,8 +48,7 @@ MockIC::MockIC(const bool &exit_on_fail) {
 
   global_mockIC = this;
 
-  // The method that runs a timer's callback: see ic_timers.h
-  register_method("__icpp_timer", icpp_timer);
+  register_method(TIMER_METHOD, icpp_timer);
   // A test may call an entry point, e.g. canister_global_timer, before its
   // first run_test: the calls it makes need a call context
   m_canister_self = CandidTypePrincipal(std::string(MOCKIC_CANISTER_SELF));
@@ -97,7 +99,7 @@ int MockIC::run_test_checked(const std::string &test_name,
     // A trap after a co_await fails the test, like a trap before it
     if (m_contexts[m_root_context].trapped) {
       std::cout << "\nTest: '" << test_name
-                << "' Failed with a trap after a co_await:\n";
+                << "' Failed with a trap after a co_await, or in a timer:\n";
       std::cerr << m_contexts[m_root_context].trap_message << '\n';
       return count_failure();
     }
@@ -565,6 +567,10 @@ void MockIC::run_message(const std::function<void()> &message) {
     for (size_t i = calls; i < m_calls.size(); ++i) {
       const PendingCall &call = m_calls[i];
       m_contexts[context].outstanding--;
+      if (call.method == TIMER_METHOD) {
+        IcTimers::instance().call_done((uint32_t)call.env, true);
+        continue;
+      }
       // IC_API::calls_in_flight counts the calls that have a callback
       if (call.has_callback() && !call.origin_composite) {
         add_calls_in_flight(-1);
@@ -582,6 +588,18 @@ void MockIC::run_message(const std::function<void()> &message) {
       ctx.reject_message.clear();
     }
     throw;
+  }
+}
+
+void MockIC::record_trap(size_t index, const std::string &message) {
+  while (true) {
+    CallContext &ctx = m_contexts[index];
+    if (!ctx.trapped) {
+      ctx.trapped = true;
+      ctx.trap_message = message;
+    }
+    if (ctx.method != TIMER_METHOD || ctx.from_call < 0) return;
+    index = m_calls[(size_t)ctx.from_call].origin;
   }
 }
 
@@ -852,6 +870,9 @@ void MockIC::deliver_request(size_t call_index) {
     if (!m_contexts[index].done) {
       respond(index, false, {}, 5, std::string("trapped: ") + e.what());
     }
+    if (call.method == TIMER_METHOD) {
+      record_trap(index, std::string("trapped: ") + e.what());
+    }
   }
   CallContext &ctx = m_contexts[index];
   ctx.cycles_available = m_msg_cycles_available;
@@ -937,10 +958,7 @@ void MockIC::deliver_response(const Event &event) {
   after.cycles_available = m_msg_cycles_available;
   // A trap anywhere in the call counts, also when another coroutine of the
   // same call is still waiting for its response
-  if (trap && !after.trapped) {
-    after.trapped = true;
-    after.trap_message = "trapped: " + *trap;
-  }
+  if (trap) record_trap(origin, "trapped: " + *trap);
   // Also the root context: a call of the test that traps after a co_await
   if (!after.done && after.outstanding == 0) {
     respond(origin, false, {}, 5,

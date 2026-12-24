@@ -66,6 +66,7 @@ public:
   // a period while its previous call is still open. When the canister can't
   // make the call (too few cycles, a full queue), the timer is tried again
   // later; when the canister is stopping, a one-shot fires after a restart.
+  // An upgrade is refused while such a call is open: stop the canister first.
   static uint64_t set_timer(uint64_t delay_ns, std::function<void()> cb);
   static uint64_t set_timer_recurring(uint64_t period_ns,
                                       std::function<void()> cb);
@@ -316,6 +317,8 @@ public:
   // The inter-canister calls this canister has performed whose callback has
   // not run yet. While it is non-zero, canister_pre_upgrade traps: the
   // callbacks would run against the new code. Stop the canister first.
+  // The calls that run the callbacks of timers are not counted here, but
+  // canister_pre_upgrade traps for them too.
   static uint32_t calls_in_flight();
 
   // The deadline of a best-effort (bounded wait) call in ns since the epoch,

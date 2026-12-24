@@ -161,7 +161,7 @@ uint64_t IC_API::get_msg_deadline() {
 }
 
 void icpp_check_no_calls_in_flight() {
-  uint32_t n = calls_in_flight();
+  uint32_t n = calls_in_flight() + IcTimers::instance().calls_open();
   // A stopped canister has no open call contexts: always allow it, so a
   // miscounted call can never block the upgrade for good. A stopping one
   // still has them, and their callbacks would get pointers into the old heap.

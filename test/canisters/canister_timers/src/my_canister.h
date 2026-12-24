@@ -20,6 +20,8 @@ void start_trapping_one_shot()
     WASM_SYMBOL_EXPORTED("canister_update start_trapping_one_shot");
 void start_trapping_recurring()
     WASM_SYMBOL_EXPORTED("canister_update start_trapping_recurring");
+void start_recurring_and_trapping_inline()
+    WASM_SYMBOL_EXPORTED("canister_update start_recurring_and_trapping_inline");
 void stop_timer() WASM_SYMBOL_EXPORTED("canister_update stop_timer");
 void reset_counts() WASM_SYMBOL_EXPORTED("canister_update reset_counts");
 

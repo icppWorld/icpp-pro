@@ -471,14 +471,20 @@ int main() {
     IC_API::trap("recurring traps");
   });
   IC_API::set_timer_recurring(100, [&ticks]() { ++ticks; });
-  fire("[trap] first dispatch", 1100);
+  ic0mock_set_time_override(1100);
+  mockIC.run_trap_test("[trap] first dispatch", canister_global_timer,
+                       EMPTY_CANDID, silent_on_trap, my_principal,
+                       "one-shot traps");
   extra_failures += expect_eq_u64("[trap] the timer after it ran", ticks, 1);
   extra_failures +=
       expect_eq_u64("[trap] the one-shot is dropped, the others are kept",
                     IcTimers::instance().size(), 2);
-  extra_failures += expect_eq_u64("[trap] no call left in flight",
-                                  IC_API::calls_in_flight(), 0);
-  fire("[trap] second dispatch", 1200);
+  extra_failures += expect_eq_u64("[trap] no call left open",
+                                  IcTimers::instance().calls_open(), 0);
+  ic0mock_set_time_override(1200);
+  mockIC.run_trap_test("[trap] second dispatch", canister_global_timer,
+                       EMPTY_CANDID, silent_on_trap, my_principal,
+                       "recurring traps");
   extra_failures += expect_eq_u64("[trap] the one-shot ran once", trap_once, 1);
   extra_failures +=
       expect_eq_u64("[trap] the recurring one runs again", trap_often, 2);
@@ -515,22 +521,28 @@ int main() {
   // ---- A recurring timer skips a period while its call is open -------------
   ic0mock_set_time_override(1000);
   uint64_t slow = 0;
-  IC_API::set_timer_recurring(100, [&slow]() { ++slow; });
+  uint32_t counted = 0;
+  IC_API::set_timer_recurring(100, [&slow, &counted]() {
+    ++slow;
+    counted += IC_API::calls_in_flight();
+  });
   mockIC.set_auto_drain(false);
   fire("[open call] first dispatch", 1100);
-  extra_failures += expect_eq_u64("[open call] one call in flight",
-                                  IC_API::calls_in_flight(), 1);
+  extra_failures += expect_eq_u64("[open call] one call open",
+                                  IcTimers::instance().calls_open(), 1);
   mockIC.run_trap_test("[open call] an upgrade is refused",
                        icpp_default_pre_upgrade, EMPTY_CANDID, silent_on_trap,
                        my_principal, "in flight");
   fire("[open call] second dispatch", 1200);
-  extra_failures +=
-      expect_eq_u64("[open call] no second call", IC_API::calls_in_flight(), 1);
+  extra_failures += expect_eq_u64("[open call] no second call",
+                                  IcTimers::instance().calls_open(), 1);
   mockIC.drain();
   extra_failures += expect_eq_u64("[open call] ran once", slow, 1);
   mockIC.set_auto_drain(true);
   fire("[open call] third dispatch", 1300);
   extra_failures += expect_eq_u64("[open call] fires again", slow, 2);
+  extra_failures += expect_eq_u64(
+      "[open call] calls_in_flight does not count it", counted, 0);
   IC_API::cancel_all_timers();
 
   // ---- The call can't be made: the timer is tried again --------------------
@@ -585,7 +597,9 @@ int main() {
       expect_eq_u64("[stop] kept", IcTimers::instance().size(), 1);
   mockIC.set_canister_status(MOCKIC_CANISTER_STATUS_RUNNING);
   mockIC.set_auto_drain(true);
-  fire("[stop] after the restart", 1200);
+  fire("[stop] not right after the restart", 1200);
+  extra_failures += expect_eq_u64("[stop] waits for its retry", restarted, 0);
+  fire("[stop] after the restart", 1100 + RETRY_NS);
   extra_failures += expect_eq_u64("[stop] ran", restarted, 1);
 
   // ---- Cancelled between the dispatch and the call -------------------------
@@ -599,8 +613,8 @@ int main() {
   mockIC.drain();
   mockIC.set_auto_drain(true);
   extra_failures += expect_eq_u64("[cancel open] did not run", cancelled, 0);
-  extra_failures += expect_eq_u64("[cancel open] no call left in flight",
-                                  IC_API::calls_in_flight(), 0);
+  extra_failures += expect_eq_u64("[cancel open] no call left open",
+                                  IcTimers::instance().calls_open(), 0);
 
   // ---- Only the canister itself may call __icpp_timer ----------------------
   MockIC::CallHandle stranger = mockIC.start_call(

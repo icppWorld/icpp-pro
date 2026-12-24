@@ -130,6 +130,8 @@ public:
   // reject, and on reply data that is appended after one.
   // A trap after a co_await counts as a trap, also when another coroutine of
   // the same call replies later: it fails run_test, and passes run_trap_test.
+  // So does a trap in the callback of a timer that canister_global_timer runs,
+  // although on the IC it stops only that callback.
 
   // The response of another canister to a call.
   struct MockResponse {
@@ -372,6 +374,9 @@ private:
   // Runs a message, and undoes the calls and the answer of one that traps
   void run_message(const std::function<void()> &message);
   bool m_in_message{false};
+  // Marks a call context, and for the callback of a timer also the one of the
+  // canister_global_timer message that called it
+  void record_trap(size_t index, const std::string &message);
   void deliver_request(size_t call);
   // The management canister's reply to `method`, if the Mock IC knows it:
   // deterministic bytes of the right length. False when it does not.

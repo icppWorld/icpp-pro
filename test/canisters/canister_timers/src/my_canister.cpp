@@ -7,6 +7,9 @@
 // - start_recurring_inline(period_ns) : the same, with an inline callback.
 // - start_trapping_one_shot()  : schedules a one-shot whose callback traps.
 // - start_trapping_recurring(period_ns) : a recurring one that always traps.
+// - start_recurring_and_trapping_inline(period_ns) : a recurring timer, and an
+//                                inline one that traps. Returns the id of the
+//                                second.
 // - stop_timer(id)             : cancels a previously registered timer.
 // - get_*                      : query counters / registry size.
 // - reset_counts()             : zero counters and cancel all timers.
@@ -72,6 +75,18 @@ void start_trapping_recurring() {
   uint64_t id = IC_API::set_timer_recurring(period_ns, []() {
     IC_API::trap("the recurring callback traps on purpose");
   });
+  ic_api.to_wire(CandidTypeNat64{id});
+}
+
+void start_recurring_and_trapping_inline() {
+  IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
+  uint64_t period_ns{0};
+  ic_api.from_wire(CandidTypeNat64{&period_ns});
+  // Both are due at the same time
+  IC_API::set_timer_recurring(period_ns, []() { ++g_recurring_count; });
+  uint64_t id = IC_API::set_timer_recurring(
+      period_ns, []() { IC_API::trap("the inline callback traps on purpose"); },
+      IC_API::TimerCallback::Inline);
   ic_api.to_wire(CandidTypeNat64{id});
 }
 

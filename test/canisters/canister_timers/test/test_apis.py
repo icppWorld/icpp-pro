@@ -268,6 +268,31 @@ def test__inline_callback_fires(network: str, principal: str) -> None:
     _reset(network)
 
 
+def test__trapping_inline_callback_stops_all_until_cancelled(
+    network: str, principal: str
+) -> None:
+    """The limit of the opt-out, and the documented way to recover."""
+    _reset(network)
+    timer_id = _start(
+        network, "start_recurring_and_trapping_inline", "(1_000_000_000 : nat64)"
+    )
+    count = _poll_count(network, "get_recurring_count", lambda c: c >= 1, timeout_s=5.0)
+    assert count == 0, f"expected no firing next to a trapping inline one, got {count}"
+
+    call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="stop_timer",
+        canister_argument=f"({timer_id} : nat64)",
+        network=network,
+    )
+    count = _poll_count(
+        network, "get_recurring_count", lambda c: c >= 2, timeout_s=15.0
+    )
+    assert count >= 2, f"the other timer did not recover, count {count}"
+    _reset(network)
+
+
 def test__timer_method_refuses_other_callers(network: str, principal: str) -> None:
     # Also the controller: the method is only for the canister itself
     response = call_canister_api(

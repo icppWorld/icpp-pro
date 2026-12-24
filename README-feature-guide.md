@@ -69,7 +69,9 @@ what makes cross-repo work trackable and the PRs easy to relate.
   assessed as a false positive; put a real finding that is out of scope on the
   roadmap in `todo/` or in a GitHub issue. The PR lists each review's findings
   and what was done. A PR is ready for the maintainer only when no finding is
-  left unaddressed.
+  left unaddressed. The exception to all of this is a vulnerability in a
+  released version, which stays private: see
+  [Security vulnerabilities](README-release-guide.md#security-vulnerabilities).
 - **Every PR requires a manual approval by the maintainer before merging** —
   no self-merges, no auto-merge, in every repo. An AI agent never merges a PR
   on its own; it asks and waits for the approval.

@@ -230,7 +230,12 @@ It fuzzes icpp-pro's `--ref` and icpp-candid's branch of the same name, or
 of that name, and fails when that tag does not exist. To fuzz another
 icpp-candid ref, add `-f icpp-candid-ref=<ref>`.
 
-A crash blocks the release. Download the input from the run's `fuzz-crashes`
+A crash blocks the release. First check whether the last release crashes on the
+input too. If it does and the crash is a vulnerability, delete the run, whose log
+and artifact are public (`gh run delete <run id> -R icppWorld/icpp-pro`, after
+downloading the input), and follow
+[Security vulnerabilities](#security-vulnerabilities) instead of the rest of this
+paragraph. Download the input from the run's `fuzz-crashes`
 artifact, fix the bug in icpp-candid and keep the input in
 `test/fuzz/regressions/`. Put the run length, the result and the two commits
 printed by the run's `versions` step in the release notes. When the run was
@@ -321,41 +326,55 @@ deployments" on the run's page.
 
 A flaw in a **released** version that lets someone do what they should not gets
 a GitHub security advisory and a CVE, however it was found: by a review, a scan,
-a user or a report through [SECURITY.md](SECURITY.md). A flaw that was never in
-a release, hardening without a real attack, and what SECURITY.md leaves out get
-none.
+a test, a user or a report through [SECURITY.md](SECURITY.md). A flaw that was
+never in a release, hardening without a real attack, and what SECURITY.md leaves
+out get none.
 
 Until the advisory is published, the flaw stays private: no pull request, commit
 message, branch name, issue, release note or public comment says what it is or
 how to use it. Where a pull request lists what its reviews found, leave it out
-and record it in the draft advisory.
+and record it in the draft advisory. If it becomes public anyway, for instance
+in a bot's comment, release the fix and publish the advisory at once.
 
-1. **Confirm it.** Reproduce it, and find the first released version that has
-   it. A published CVE cannot be taken back, only marked as rejected.
+An AI agent asks the maintainer before each CVE request, each report to another
+project, the first public push of a fix, and each publication of an advisory.
+
+1. **Confirm it.** Reproduce it on your own machine, not in public CI, and find
+   the first released version that has it. A published CVE cannot be taken back,
+   only marked as rejected.
 2. **Draft the advisory** in the repository whose code is at fault, under
    Security > Advisories > New draft security advisory: a flaw in the Candid
-   library goes to icpp-candid, any other to icpp-pro. One flaw gets one CVE.
-   The package ecosystem is pip. Fill in the affected versions, the severity
-   (CVSS), the impact and a workaround if there is one, then click "Request
-   CVE". This keeps the draft private. GitHub usually answers within 72 hours.
-   Do not hold the fix or its release for the answer.
-3. **Fix it**, with a regression test, through a pull request in neutral words.
-   GitHub's temporary private fork, opened from the advisory, runs no CI, so the
-   fix always needs a public pull request. For a high or critical flaw, write
-   and review the fix and its test in the private fork, and open the public pull
-   request only when the release can follow right after it.
-4. **Release it.** Follow this guide as for any release. Both packages get the
-   new version, also when only one had the flaw.
-5. **Upgrade our own deployments** and hand the new version to
-   llama_cpp_canister and email-canister, as in [Follow up
-   steps](#follow-up-steps). When the flaw reaches their released canisters,
-   each publishes an advisory of its own that names the same CVE, after its own
-   release.
-6. **Publish the advisory.** Set the fixed version first, else users are told of
-   the flaw with nothing to upgrade to. Tell users to install the fixed version,
-   and to rebuild and upgrade their canisters: a new package alone does not fix
-   a deployed canister. Then add the advisory's link and its CVE to the release
-   notes in icpp-docs.
+   library goes to icpp-candid, any other to icpp-pro. One flaw gets one
+   advisory and one CVE. For a flaw in the Candid library, list both pip
+   packages as affected, icpp-candid and icpp-pro, because users install
+   icpp-pro. Fill in the affected versions, the severity (CVSS), the impact and
+   a workaround if there is one. Then click "Request CVE": the draft stays
+   private, and GitHub usually answers within 72 hours. Do not hold the fix or
+   its release for the answer.
+3. **Fix it in private**, with a regression test: in local clones, or in the
+   temporary private fork that the advisory offers. CI does not run there, so
+   the fix still needs a public pull request, in neutral words. A regression
+   test shows how to attack, so push nothing to a public repository, no branch,
+   CI run or pull request, until the reviews are clean and the release can
+   follow right after the merge. A fix in icpp-candid has its test in icpp-pro:
+   hold back both, then push both branches together, as for any change of the
+   two. Put `@coderabbitai ignore` in the pull request's description when you
+   open it, so that CodeRabbit does not describe the flaw; it merges on the
+   other reviews.
+4. **Release it.** Follow this guide as for any release, but do not ask
+   CodeRabbit for the full review of the review PRs. Both packages get the new
+   version, also when only one had the flaw.
+5. **Upgrade our own canisters** and hand the new version to llama_cpp_canister
+   and email-canister, as in [Follow up steps](#follow-up-steps). When the flaw
+   reaches their released canisters, say so in the handoff: each makes a fixed
+   release, and an advisory of its own that names the same CVE.
+6. **Publish the advisory** once our canisters are upgraded and, when the flaw
+   reaches llama_cpp_canister or email-canister, their fixed releases are out,
+   but no later than 14 days after the release of step 4. Set the fixed version
+   first, else users are told of the flaw with nothing to upgrade to. Tell users
+   to install the fixed version, and to rebuild and upgrade their canisters: a
+   new package alone does not fix a deployed canister. Then add the advisory's
+   link and its CVE to the release notes in icpp-docs.
 
 ## Follow up steps
 

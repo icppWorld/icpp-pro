@@ -52,10 +52,10 @@ by section, in order. This skill only lists what is easy to get wrong.
   check that `main` equals `origin/main`; if any step fails, stop and ask the
   maintainer. If the runner cannot run, stop and tell the maintainer. Never
   start the in-session `/claude-security` scan instead.
-- **A vulnerability in a released version stays private:** when a review or the
-  scan finds one, follow the guide's "Security vulnerabilities" section, and do
-  not describe the flaw in a review PR, a commit or the release notes. Ask the
-  maintainer before you request a CVE or publish an advisory.
+- **A vulnerability in a released version stays private until its advisory is
+  published:** when a review, the scan or the fuzz run finds one, follow the
+  guide's "Security vulnerabilities" section before you push or post anything
+  about it, the fix included.
 - **`/code-review ultra`** is billed and only the maintainer can start it: ask
   them to, on each review PR.
 - **CodeRabbit never blocks the release:** request `@coderabbitai full review`

@@ -27,7 +27,6 @@ inline uint64_t saturating_add_u64(uint64_t a, uint64_t b) {
 // upgrade, which a canister_pre_upgrade without an IC_API does not refuse, must
 // not touch the new heap.
 extern "C" void icpp_timer_callback(uintptr_t env) {
-
   // A trap and the refusal of a canister that is stopping have the same reject
   // code. When the canister is not running, take it for a refusal: a one-shot
   // that did trap while a stop began then fires once more after a restart,

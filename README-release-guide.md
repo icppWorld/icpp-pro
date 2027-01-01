@@ -397,9 +397,12 @@ project, the first public push of a fix, and each publication of an advisory.
    before you push it, merge everything else that the release ships, and finish
    the reviews and scans that can run on a local branch. A fix in icpp-candid
    has its test in icpp-pro: hold back both, then push both branches together,
-   as for any change of the two. Put `@coderabbitai ignore` in the pull
-   request's description when you open it, so that CodeRabbit does not describe
-   the flaw; it merges on the other reviews.
+   as for any change of the two. Before the push, the maintainer switches
+   CodeRabbit off for each repository that you push to, in the repository access
+   of its GitHub App, so that it does not describe the flaw. Do not use
+   `@coderabbitai ignore` instead: anyone who watches the repository would see
+   which pull request fixes a flaw. The pull request merges on the other
+   reviews, and does not say that CodeRabbit was off or did not review it.
 4. **Release it.** Follow this guide as for any release, but do not ask
    CodeRabbit for the full review of the review PRs. Both packages get the new
    version, also when only one had the flaw.
@@ -417,7 +420,8 @@ project, the first public push of a fix, and each publication of an advisory.
    first, else users are told of the flaw with nothing to upgrade to. Tell users
    to install the fixed version, and to rebuild and upgrade their canisters: a
    new package alone does not fix a deployed canister. Then add the advisory's
-   link and its CVE to the release notes in icpp-docs.
+   link and its CVE to the release notes in icpp-docs. Switch CodeRabbit on
+   again.
 
 ## Follow up steps
 

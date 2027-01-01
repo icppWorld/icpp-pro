@@ -19,6 +19,7 @@ uint64_t g_destroyed{0}; // Frame- and ParamGuards destroyed: see below
 bool g_released{false};  // hold() returns once release() was called
 bool g_held_done{false}; // the held call of start_held_call returned
 uint64_t g_task_ran{0};  // bump_task ran
+bool g_busy{false};      // trap_with_guard: cleared by its BusyGuard
 
 // Counts the frames whose locals are destroyed: by the cleanup, or in the Mock
 // IC by the trap's exception.
@@ -36,6 +37,24 @@ struct ParamGuard {
   ParamGuard &operator=(ParamGuard &&) = delete;
   ~ParamGuard() {
     if (owner) ++g_destroyed;
+  }
+};
+
+// An RAII guard that clears g_busy. Its destructor then does `also`: nothing
+// ("none"), or what a cleanup callback can't do: "trap", make a "call", "reply".
+struct BusyGuard {
+  IC_API &ic_api;
+  CandidTypePrincipal callee;
+  std::string also;
+  ~BusyGuard() {
+    g_busy = false;
+    if (also == "trap") IC_API::trap("BusyGuard: trapped on purpose");
+    if (also == "call") {
+      (void)IC_Call::bounded_wait(callee, "greet")
+          .with_arg(CandidTypeText{"guard"})
+          .oneway();
+    }
+    if (also == "reply") ic_api.to_wire();
   }
 };
 
@@ -275,6 +294,30 @@ IC_Async call_then_trap_async(ParamGuard) {
   IC_API::trap("call_then_trap: trapped on purpose after the co_await");
 }
 void call_then_trap() { call_then_trap_async(ParamGuard{}); }
+
+// The same, with a BusyGuard: '(callee, also)' -> trap
+IC_Async trap_with_guard_async() {
+  IC_API ic_api(CanisterUpdate{"trap_with_guard"}, false);
+  std::string callee_text, also;
+  CandidArgs args;
+  args.append(CandidTypePrincipal{&callee_text});
+  args.append(CandidTypeText{&also});
+  CandidTypePrincipal callee = principal_arg(ic_api, args, callee_text);
+
+  g_busy = true; // committed by the co_await
+  BusyGuard guard{ic_api, callee, also};
+  IC_CallResult<IC_CallReply> r =
+      co_await IC_Call::bounded_wait(callee, "greet")
+          .with_arg(CandidTypeText{"trap"});
+  IC_API::trap("trap_with_guard: trapped on purpose after the co_await");
+}
+void trap_with_guard() { trap_with_guard_async(); }
+
+void is_busy() {
+  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
+  ic_api.from_wire();
+  ic_api.to_wire(CandidTypeBool{g_busy});
+}
 
 // Two coroutines in one call: the first traps after its co_await, while the
 // second still waits for its response. The second then replies, or ends

@@ -10,6 +10,8 @@
 
 #include <iostream>
 #include <limits>
+#include <string>
+#include <vector>
 
 // ic_api.h transitively pulls in canister.h, which declares the built-in
 // canister_global_timer() entry. Include it before the user's canister
@@ -18,6 +20,7 @@
 #include "ic_timers.h"
 #include "icpp_hooks.h"
 #include "mock_ic.h"
+#include "self_call.h"
 
 // In the native build the include path resolves "ic0.h" to the ic0mock
 // header, which exposes the mock-only test helpers
@@ -43,6 +46,31 @@ int expect_eq_u64(const char *label, uint64_t actual, uint64_t expected) {
   }
   std::cout << "PASS: " << label << " == " << actual << std::endl;
   return 0;
+}
+
+// A call of __icpp_timer that the canister makes itself, without callbacks
+// (oneway) and without an argument, so that __icpp_timer traps
+void raw_timer_call(uint64_t env) {
+  std::vector<uint8_t> callee = icpp_canister_self_bytes();
+  const std::string method{"__icpp_timer"};
+  constexpr uintptr_t ONEWAY_FUN = std::numeric_limits<uint32_t>::max();
+  ic0_call_new(reinterpret_cast<uintptr_t>(callee.data()),
+               (uint32_t)callee.size(),
+               reinterpret_cast<uintptr_t>(method.data()),
+               (uint32_t)method.size(), ONEWAY_FUN, env, ONEWAY_FUN, env);
+  ic0_call_perform();
+}
+
+uint64_t g_raw_env{0};
+void raw_call_then_reply() {
+  IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
+  raw_timer_call(g_raw_env);
+  ic_api.to_wire();
+}
+void raw_call_then_trap() {
+  IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
+  raw_timer_call(g_raw_env);
+  IC_API::trap("raw_call_then_trap: trapped on purpose");
 }
 
 } // namespace
@@ -621,6 +649,30 @@ int main() {
       "[caller] __icpp_timer", icpp_timer, "0100000000000000", my_principal);
   extra_failures +=
       expect_eq_u64("[caller] rejected", mockIC.was_rejected(stranger), 1);
+
+  // ---- A call of __icpp_timer that the canister makes itself ---------------
+  // It is no call of a timer. When it traps, only that call fails: the test of
+  // the method that made it passes
+  mockIC.run_test("[raw call] it traps, its caller replies",
+                  raw_call_then_reply, EMPTY_CANDID, EMPTY_CANDID,
+                  silent_on_trap, my_principal);
+  // When the message that made it traps, a timer whose call is open keeps it,
+  // also when the raw call's env is that timer's id
+  ic0mock_set_time_override(1000);
+  uint64_t raw_ran = 0;
+  g_raw_env = IC_API::set_timer(100, [&raw_ran]() { ++raw_ran; });
+  mockIC.set_auto_drain(false);
+  fire("[raw call] dispatch", 1100);
+  mockIC.run_trap_test("[raw call] its message traps", raw_call_then_trap,
+                       EMPTY_CANDID, silent_on_trap, my_principal,
+                       "trapped on purpose");
+  extra_failures += expect_eq_u64("[raw call] the timer's call is still open",
+                                  IcTimers::instance().calls_open(), 1);
+  mockIC.drain();
+  mockIC.set_auto_drain(true);
+  extra_failures += expect_eq_u64("[raw call] the timer ran once", raw_ran, 1);
+  extra_failures += expect_eq_u64("[raw call] registry empty",
+                                  IcTimers::instance().size(), 0);
   ic0mock_clear_time_override();
 
   std::cout << "\n----------\n";

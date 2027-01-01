@@ -1,6 +1,6 @@
 ---
 name: icpp-pro-verify-siblings
-description: Verify icpp-docs and icpp-demos against an icpp-pro change, through the siblings-verify CI workflow - never as a whole on one machine. llama_cpp_canister and email-canister test an icpp-pro release in their own repos
+description: Verify icpp-docs, icpp-demos, llama_cpp_canister and email-canister against an icpp-pro change, through the siblings-verify CI workflow - never as a whole on one machine
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -11,9 +11,10 @@ user-invocable: true
 
 The sibling check runs in CI (`.github/workflows/siblings-verify.yml`), by
 itself on an icpp-pro push that changes its source, scripts or build files.
-The docs leg runs on every such push. The demos leg runs on `main`, on a
-dispatch, and on a branch only when icpp-demos or icpp-candid has a branch of
-the same name.
+The docs leg runs on every such push. The demos, llama_cpp_canister and
+email-canister legs run on `main`, on a dispatch, and on a branch only when
+that sibling or icpp-candid has a branch of the same name. The slowest,
+llama_cpp_canister, takes up to an hour.
 icpp-candid has no CI of its own: for an icpp-candid change, start icpp-pro's
 CI and this check on icpp-pro's branch of the same name (README.md,
 Contributing). A dispatch always runs every leg: run it by hand on an icpp-pro
@@ -43,8 +44,8 @@ start a new run or re-run all jobs (re-running only the failed jobs tests the
 old commits again).
 
 Each sibling is tested at its branch of the same name, else `main`; a dispatch
-can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=` or
-`-f icpp-candid-ref=`.
+can override that with `-f icpp-demos-ref=`, `-f icpp-docs-ref=`,
+`-f icpp-candid-ref=`, `-f llama-ref=` or `-f email-canister-ref=`.
 
 Do not run `make siblings-verify-api` or `siblings-verify-full` locally:
 together the legs start dozens of clang processes and a local network per demo

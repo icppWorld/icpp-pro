@@ -31,7 +31,11 @@ from icpp.options_build import (
 from icpp.commands_build_library import build_library
 from icpp.call_function_from_name import call_function
 from icpp.fix_globals_step import FixGlobalsError, run_fix_globals_limit
-from icpp.wasm_exports import WasmExportsError, check_export_limit
+from icpp.wasm_exports import (
+    WasmExportsError,
+    check_duplicate_exports,
+    check_export_limit,
+)
 
 # options are: "none", "multi-threading"
 CONCURRENCY = "multi-threading"
@@ -287,6 +291,11 @@ def build_wasm(
         typer.echo("Building a wasi compatible wasm with command:")
         typer.echo(cmd)
         run_shell_cmd(cmd, cwd=build_path)
+
+        # Before wasi2ic, which fails on a name that is exported twice
+        check_duplicate_exports(
+            build_path / f"{icpp_toml.build_wasm['canister']}_wasi.wasm"
+        )
 
         # ----------------------------------------------------------------------
         # converting it into an IC compatible wasm using wasi2ic

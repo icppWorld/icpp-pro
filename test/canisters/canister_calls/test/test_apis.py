@@ -8,11 +8,14 @@ $ pytest --network=local
 
 # pylint: disable=missing-function-docstring, unused-import, wildcard-import, unused-wildcard-import
 
+import re
 import subprocess
 import threading
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+import pytest
 
 from icpp.run_shell_cmd import run_shell_cmd
 from icpp.smoketest import ICP, call_canister_api, flatten_candid_text, get_canister_id
@@ -114,6 +117,29 @@ def test__call_then_trap(network: str) -> None:
     assert a1 == a0  # rolled back with the trap
     assert d1 == d0 + 2  # the cleanup freed the frame: a local and a parameter
     assert "0 : nat32" in after
+
+
+@pytest.mark.parametrize("also", ["none", "trap", "call", "reply"])
+def test__trap_with_guard(network: str, also: str) -> None:
+    # The cleanup callback runs the destructor of the guard. When that traps, or
+    # does what a cleanup callback can't - make a call, reply - its changes are
+    # rolled back: the flag stays set, and the call stays counted as in flight.
+    # On canister_c: no later test reads its calls in flight.
+    def in_flight() -> int:
+        state = call(network, "canister_c", "get_state")
+        match = re.search(r"(\d+) : nat32", state)
+        assert match, state
+        return int(match.group(1))
+
+    before = in_flight()
+    b = principal(network, "canister_b")
+    argument = f'(principal "{b}", "{also}")'
+    response = call(network, "canister_c", "trap_with_guard", argument)
+    assert "trapped on purpose after the co_await" in response
+    rolled_back = also != "none"
+    busy = "true" if rolled_back else "false"
+    assert call(network, "canister_c", "is_busy") == f"({busy})"
+    assert in_flight() == before + int(rolled_back)
 
 
 def test__call_with_cycles(network: str) -> None:

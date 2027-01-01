@@ -107,7 +107,8 @@ def extract_sibling(
     repo, file = repo_file
     source = f"{repo} origin/main:{file}"
     try:
-        text = git(repo, "show", f"origin/main:{file}")
+        # The full ref: a local branch named origin/main can't be read instead
+        text = git(repo, "show", f"refs/remotes/origin/main:{file}")
     except subprocess.CalledProcessError:
         failures.append(f"cannot read {source}")
         return ""

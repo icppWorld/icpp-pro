@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Dict
 import json
 import re
+import subprocess
 import pytest
 from icpp.run_shell_cmd import run_shell_cmd
 from icpp.smoketest import (
@@ -46,6 +47,40 @@ def test__wasm_exports_only_entry_points() -> None:
     assert "canister_global_timer" in names
     # The deployed wasm meets all of the IC's export rules
     check_export_limit(wasm_path)
+
+
+# A C++ function with a plain export_name does not replace icpp-pro's weak default
+# canister_pre_upgrade, as its symbol has another name: the link exports both
+def test__build_refuses_a_second_canister_pre_upgrade(tmp_path: Path) -> None:
+    (tmp_path / "my_canister.did").write_text("service : {};\n", encoding="utf-8")
+    (tmp_path / "my_canister.cpp").write_text(
+        '#include "ic_api.h"\n'
+        '__attribute__((export_name("canister_pre_upgrade")))\n'
+        "void canister_pre_upgrade() {}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "icpp.toml").write_text(
+        "[build-wasm]\n"
+        'canister = "my_canister"\n'
+        'did_path = "my_canister.did"\n'
+        'cpp_paths = ["my_canister.cpp"]\n'
+        "cpp_include_dirs = []\n"
+        "cpp_compile_flags = []\n"
+        "cpp_link_flags = []\n"
+        "c_paths = []\n"
+        "c_compile_flags = []\n",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["icpp", "build-wasm"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert "exports canister_pre_upgrade more than once" in output, output
 
 
 # ----------------------------------------------------------------------------------

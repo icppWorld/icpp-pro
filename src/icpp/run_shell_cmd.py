@@ -1,6 +1,7 @@
 """Utility to run 'cmd' from python as a subprocess"""
 
 import concurrent.futures
+import math
 import os
 import subprocess
 import re
@@ -12,6 +13,9 @@ T = TypeVar("T")
 
 # The first pause before retrying a failed command; it doubles every attempt.
 RETRY_PAUSE_SECONDS = 5
+
+# The CPU quota of a container (cgroup v2): "<quota> <period>", or "max <period>"
+CGROUP_CPU_MAX = Path("/sys/fs/cgroup/cpu.max")
 
 
 def escape_ansi(line: Optional[str]) -> Optional[str]:
@@ -221,16 +225,44 @@ def run_shell_cmd(
     return capture_stdout
 
 
+def _affinity_cpu_count() -> int:
+    """The CPUs this process may run on, which a cpuset can limit."""
+    if hasattr(os, "process_cpu_count"):  # Python 3.13 and later
+        return os.process_cpu_count() or 1
+    if hasattr(os, "sched_getaffinity"):  # Linux
+        return len(os.sched_getaffinity(0))
+    return os.cpu_count() or 1
+
+
+def _cgroup_cpu_quota() -> Optional[int]:
+    """The CPU quota of a container, as `docker run --cpus` sets it, rounded up
+    to whole CPUs. None without a quota, with cgroup v1, and in a container that
+    shares the host's cgroup namespace."""
+    try:
+        quota, period = CGROUP_CPU_MAX.read_text(encoding="utf-8").split()
+        return max(1, math.ceil(int(quota) / int(period)))
+    except (OSError, ValueError, ZeroDivisionError):  # no file, or "max 100000"
+        return None
+
+
+def usable_cpu_count() -> int:
+    """How many CPUs this process may use: in a container, often fewer than the
+    machine has."""
+    cpus = _affinity_cpu_count()
+    quota = _cgroup_cpu_quota()
+    return cpus if quota is None else min(cpus, quota)
+
+
 def run_in_parallel(
     func: Callable[[T], object], items: Iterable[T], jobs: Optional[int] = None
 ) -> None:
     """Calls func on every item in parallel threads; re-raises the first failure.
 
     Every call runs to completion before this returns or raises.
-    At most `jobs` calls run at the same time; None is one per CPU, because
-    a compile keeps a CPU busy.
+    At most `jobs` calls run at the same time; None is one per CPU that this
+    process may use, because a compile keeps a CPU busy.
     """
-    max_workers = jobs or os.cpu_count() or 1
+    max_workers = jobs or usable_cpu_count()
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         # Consuming the results is what surfaces a worker's exception;
         # executor.map alone would silently drop it.

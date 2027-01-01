@@ -41,8 +41,16 @@
 // its result; IC_CallAll makes several calls at once.
 //
 // Not available in C++17 builds, which have no coroutines.
+//
+// This file and ic_api.h include each other, and either can come first. So
+// ic_api.h is included before the guard, and there is no `#pragma once`: when
+// this file comes first, ic_api.h includes it again at its end, and that
+// inclusion declares everything.
 
-#pragma once
+#include "ic_api.h"
+
+#ifndef ICPP_IC_ASYNC_H
+#define ICPP_IC_ASYNC_H
 
 #if defined(__cpp_impl_coroutine)
 
@@ -544,3 +552,5 @@ template <typename T> const IC_CallError &IC_CallResult<T>::error() const {
 }
 
 #endif // __cpp_impl_coroutine
+
+#endif // ICPP_IC_ASYNC_H

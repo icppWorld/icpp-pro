@@ -39,15 +39,18 @@ def _parse_bool(response: str) -> bool:
     return m.group(1) == "true"
 
 
-def _get_count(network: str, method: str) -> int:
-    return _parse_nat64(
-        call_canister_api(
-            icp_yaml_path=ICP_YAML_PATH,
-            canister_name=CANISTER_NAME,
-            canister_method=method,
-            network=network,
-        )
+def _call(network: str, method: str, argument: str = "()") -> str:
+    return call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method=method,
+        canister_argument=argument,
+        network=network,
     )
+
+
+def _get_count(network: str, method: str) -> int:
+    return _parse_nat64(_call(network, method))
 
 
 def _poll_count(
@@ -75,12 +78,7 @@ def _poll_count(
 
 
 def _reset(network: str) -> None:
-    call_canister_api(
-        icp_yaml_path=ICP_YAML_PATH,
-        canister_name=CANISTER_NAME,
-        canister_method="reset_counts",
-        network=network,
-    )
+    _call(network, "reset_counts")
 
 
 def test__one_shot_fires(network: str, principal: str) -> None:
@@ -218,15 +216,7 @@ def test__reset_counts_cancels_recurring_timer(network: str, principal: str) -> 
 
 
 def _start(network: str, method: str, argument: str = "()") -> int:
-    timer_id = _parse_nat64(
-        call_canister_api(
-            icp_yaml_path=ICP_YAML_PATH,
-            canister_name=CANISTER_NAME,
-            canister_method=method,
-            canister_argument=argument,
-            network=network,
-        )
-    )
+    timer_id = _parse_nat64(_call(network, method, argument))
     assert timer_id > 0
     return timer_id
 
@@ -290,6 +280,39 @@ def test__trapping_inline_callback_stops_all_until_cancelled(
         network, "get_recurring_count", lambda c: c >= 2, timeout_s=15.0
     )
     assert count >= 2, f"the other timer did not recover, count {count}"
+    _reset(network)
+
+
+def test__refused_timer_call_is_retried(network: str, principal: str) -> None:
+    """The IC refuses the call that runs a timer's callback while the canister has
+    too many calls to itself open. The timer is kept, and tried again later."""
+    if network != "local":
+        pytest.skip("tops up the canister, which only a local network allows")
+    _reset(network)
+    try:
+        assert _parse_bool(_call(network, "start_filling_call_queue"))
+        deadline = time.time() + 90
+        while not _parse_bool(_call(network, "is_call_queue_full")):
+            assert time.time() < deadline, "the IC did not refuse a call"
+            time.sleep(0.5)
+
+        # The inline timer, due after the one-shot, makes no call. Once it has
+        # fired, the one-shot was due too, and its call was refused
+        _start(network, "start_one_shot")
+        _start(network, "start_recurring_inline", "(1_000_000_000 : nat64)")
+        fired = _poll_count(
+            network, "get_inline_count", lambda c: c >= 2, timeout_s=30.0
+        )
+        assert fired >= 2, f"the timers were not dispatched, count {fired}"
+        assert _parse_bool(_call(network, "is_call_queue_full"))
+        assert _get_count(network, "get_one_shot_count") == 0
+        assert _get_count(network, "get_timer_count") == 2
+    finally:
+        _call(network, "release_call_queue")
+
+    # Tried again 10 s after the refusal
+    count = _poll_count(network, "get_one_shot_count", lambda c: c >= 1, timeout_s=60.0)
+    assert count == 1, f"the refused one-shot did not run, count {count}"
     _reset(network)
 
 

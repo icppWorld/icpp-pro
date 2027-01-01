@@ -10,17 +10,21 @@ name: siblings-verify
 # else main, like icpp-candid: a change that spans repos is tested as a whole.
 #
 # When the legs run (on a push, only one that changes the paths below). The
-# docs leg takes seconds and runs on every such push. The demos leg takes
-# about half an hour, so a branch push runs it only for a change that spans
-# repos (icpp-demos or icpp-candid has a branch of the same
-# name); every such push to main (a merge, a version bump) and every dispatch
-# runs it. The upgrade gate runs in cicd-ubuntu.yml, on every icpp-pro push
-# that changes code.
+# docs leg takes seconds and runs on every such push. The others are long: the
+# demos about half an hour, email-canister about a quarter of an hour on a
+# dozen runners, and llama_cpp_canister up to an hour on an Intel macOS runner,
+# which are scarce and which cicd-mac needs too. So a branch push runs each of
+# them only for a change that spans repos (that sibling, or icpp-candid, has a
+# branch of the same name); every such push to main (a merge, a version bump)
+# and every dispatch runs them all. The upgrade gate runs in cicd-ubuntu.yml,
+# on every icpp-pro push that changes code.
 #
 # A leg reuses the sibling's own workflow where it has one (workflow_call), so
-# the knowledge of how to build and test a sibling stays in that sibling.
-# Legs still to come, once their workflows accept the refs (handoffs sent):
-# llama_cpp_canister (native tests) and email-canister (its cicd.yml).
+# the knowledge of how to build and test a sibling stays in that sibling. The
+# workflow itself always comes from the sibling's main. It gets no secrets and a
+# read-only token, but shares this repo's Actions cache: build nothing that is
+# released from that cache. cicd-ubuntu.yml builds greet-wasm without it, and
+# icpp-demos' workflow, which builds api-reference-wasm, uses no cache.
 
 on:
   workflow_dispatch:
@@ -35,6 +39,14 @@ on:
         default: ""
       icpp-docs-ref:
         description: icpp-docs ref (default - the same-named branch or tag, else main)
+        required: false
+        default: ""
+      llama-ref:
+        description: llama_cpp_canister ref (default - the same-named branch or tag, else main)
+        required: false
+        default: ""
+      email-canister-ref:
+        description: email-canister ref (default - the same-named branch or tag, else main)
         required: false
         default: ""
   # Branches only: GitHub ignores paths filters on a tag push, and a release
@@ -53,13 +65,13 @@ on:
       - ".github/workflows/siblings-verify.yml"
 
 # A newer push cancels the older push run on the same branch, also on main:
-# the demos leg takes half an hour, and a release counts only the run of the
+# the legs take up to an hour, and a release counts only the run of the
 # commit it tags, the newest on main. (cicd-*.yml keep every run on main.)
 # A dispatch gets its own group, by event and ref overrides: a push never
 # cancels a full check started by hand, and a newer dispatch with the same
 # overrides replaces the older one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.icpp-candid-ref }}-${{ inputs.icpp-demos-ref }}-${{ inputs.icpp-docs-ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.icpp-candid-ref }}-${{ inputs.icpp-demos-ref }}-${{ inputs.icpp-docs-ref }}-${{ inputs.llama-ref }}-${{ inputs.email-canister-ref }}
   cancel-in-progress: true
 
 permissions:
@@ -72,9 +84,13 @@ jobs:
       icpp-candid: ${{ steps.commits.outputs.icpp-candid }}
       icpp-demos: ${{ steps.commits.outputs.icpp-demos }}
       icpp-docs: ${{ steps.commits.outputs.icpp-docs }}
+      llama_cpp_canister: ${{ steps.commits.outputs.llama_cpp_canister }}
+      email-canister: ${{ steps.commits.outputs.email-canister }}
       # main, or the sibling's branch of the same name, or an override
       icpp-candid-ref: ${{ steps.icpp-candid.outputs.ref }}
       icpp-demos-ref: ${{ steps.icpp-demos.outputs.ref }}
+      llama-ref: ${{ steps.llama_cpp_canister.outputs.ref }}
+      email-canister-ref: ${{ steps.email-canister.outputs.ref }}
     steps:
       - name: checkout icpp-pro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,6 +116,18 @@ jobs:
         with:
           repository: icppWorld/icpp-docs
           override: ${{ inputs.icpp-docs-ref }}
+
+      - id: llama_cpp_canister
+        uses: ./.github/actions/same-named-ref
+        with:
+          repository: onicai/llama_cpp_canister
+          override: ${{ inputs.llama-ref }}
+
+      - id: email-canister
+        uses: ./.github/actions/same-named-ref
+        with:
+          repository: onicai/email-canister
+          override: ${{ inputs.email-canister-ref }}
 
       # Each ref resolved once, to the commit it points to now: the legs check
       # out these commits, so they test the same ones even when a branch moves
@@ -136,6 +164,26 @@ jobs:
           sparse-checkout: /README.md
           sparse-checkout-cone-mode: false
 
+      - name: checkout llama_cpp_canister
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: onicai/llama_cpp_canister
+          path: llama_cpp_canister
+          ref: ${{ steps.llama_cpp_canister.outputs.ref }}
+          sparse-checkout: /README.md
+          sparse-checkout-cone-mode: false
+
+      - name: checkout email-canister
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: onicai/email-canister
+          path: email-canister
+          ref: ${{ steps.email-canister.outputs.ref }}
+          sparse-checkout: /README.md
+          sparse-checkout-cone-mode: false
+
       # The commits, and the refs they came from on the run's summary page
       - name: pin the sibling commits
         id: commits
@@ -143,6 +191,8 @@ jobs:
           REF_ICPP_CANDID: ${{ steps.icpp-candid.outputs.ref }}
           REF_ICPP_DEMOS: ${{ steps.icpp-demos.outputs.ref }}
           REF_ICPP_DOCS: ${{ steps.icpp-docs.outputs.ref }}
+          REF_LLAMA: ${{ steps.llama_cpp_canister.outputs.ref }}
+          REF_EMAIL_CANISTER: ${{ steps.email-canister.outputs.ref }}
         run: |
           set -euo pipefail
           commit() {
@@ -158,6 +208,8 @@ jobs:
           commit icpp-candid "$REF_ICPP_CANDID"
           commit icpp-demos "$REF_ICPP_DEMOS"
           commit icpp-docs "$REF_ICPP_DOCS"
+          commit llama_cpp_canister "$REF_LLAMA"
+          commit email-canister "$REF_EMAIL_CANISTER"
 
   # The docs pull real source files from icpp-pro and icpp-demos by relative
   # path. icpp-docs' strict build fails when an included `// docs start:`
@@ -218,3 +270,34 @@ jobs:
       icpp-pro-ref: ${{ github.sha }}
       icpp-candid-ref: ${{ needs.refs.outputs.icpp-candid }}
       icpp-demos-ref: ${{ needs.refs.outputs.icpp-demos }}
+
+  # llama_cpp_canister's own cicd-mac workflow: its native tests on the Mock IC,
+  # with real models, on the Intel macOS their expected tokens were recorded on.
+  # Its wasm build is not covered: that runs in Docker, with a released icpp-pro.
+  # On a branch push only when llama_cpp_canister or icpp-candid has a branch of
+  # the same name (see the top of this file).
+  llama_cpp_canister:
+    needs: refs
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || needs.refs.outputs.llama-ref != 'main' || needs.refs.outputs.icpp-candid-ref != 'main'
+    uses: onicai/llama_cpp_canister/.github/workflows/cicd-mac.yml@main
+    with:
+      icpp-pro-ref: ${{ github.sha }}
+      icpp-candid-ref: ${{ needs.refs.outputs.icpp-candid }}
+      llama-ref: ${{ needs.refs.outputs.llama_cpp_canister }}
+
+  # email-canister's own cicd workflow: its builds, and its native, replica and
+  # webmail tests. On a branch push only when email-canister or icpp-candid has
+  # a branch of the same name (see the top of this file).
+  email-canister:
+    needs: refs
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || needs.refs.outputs.email-canister-ref != 'main' || needs.refs.outputs.icpp-candid-ref != 'main'
+    # A called workflow gets no more than its caller grants, and GitHub refuses
+    # the whole run when it asks for more: one of its jobs asks for actions: read
+    permissions:
+      contents: read
+      actions: read
+    uses: onicai/email-canister/.github/workflows/cicd.yml@main
+    with:
+      icpp-pro-ref: ${{ github.sha }}
+      icpp-candid-ref: ${{ needs.refs.outputs.icpp-candid }}
+      email-canister-ref: ${{ needs.refs.outputs.email-canister }}

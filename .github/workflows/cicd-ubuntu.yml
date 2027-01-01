@@ -188,13 +188,15 @@ jobs:
 
       # The wasm a release deploys to the greet canister on mainnet
       # (README-release-guide.md, Follow up steps). Built again, because
-      # all-tests leaves the wasm of whichever icpp*.toml it built last.
+      # all-tests leaves the wasm of whichever icpp*.toml it built last, and
+      # without the cached icpp-candid library: the workflows of other repos that
+      # siblings-verify calls can write to this repo's cache too.
       # Deployed to a local network with the script that deploys it to mainnet.
       - name: greet-wasm
         if: matrix.python-version == env.ALL_TESTS_PYTHON
         working-directory: src/icpp/canisters/greet
         run: |
-          icpp build-wasm
+          ICPP_CANDID_LIBRARY_DIR="" icpp build-wasm
           (cd build && sha256sum greet.wasm | tee greet.wasm.sha256)
           rm -rf .icp/cache
           icp network start --background

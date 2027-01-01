@@ -189,7 +189,7 @@ commit to tag that started after the icpp-candid commit to tag reached `main`
 
 Mandatory before tagging, and run in CI (see
 README-feature-guide.md, Ceremony 4). The version-bump push to `main` starts
-it with every leg, the demos leg included; watch the run of that commit (a
+it with every leg (up to an hour); watch the run of that commit (a
 later push to `main` cancels it, and moves the commits to tag):
 
 ```bash
@@ -430,25 +430,33 @@ project, the first public push of a fix, and each publication of an advisory.
   so the name comes from `.icp-identity` at the repo root (git-ignored, one
   line, per developer - see README-contributors-guide.md).
 
-  Deploy the wasm that CI built: the tag's `cicd-ubuntu` run keeps it as the
-  artifact `greet-wasm`, for 90 days, after deploying it to a local network.
-  Once that run has passed, from the root of icpp-pro:
+  Deploy the wasm that CI built: the `cicd-ubuntu` run that the push of the
+  tagged commit to `main` started keeps it as the artifact `greet-wasm`, for 90
+  days, after deploying it to a local network. That run passed before you
+  tagged, so there is no need to wait for the tag's own run. From the root of
+  icpp-pro, with the tags of both repos fetched:
   ```bash
-  id=$(gh run list -R icppWorld/icpp-pro --workflow cicd-ubuntu.yml --branch vx.y.z --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n greet-wasm -D "$d" && make greet-deploy-ic WASM="$d/greet.wasm"
+  id=$(gh run list -R icppWorld/icpp-pro --workflow cicd-ubuntu.yml --branch main --event push --commit "$(git rev-parse 'vx.y.z^{commit}')" --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && candid=$(git -C icpp-candid rev-parse 'vx.y.z^{commit}') && gh run view "$id" -R icppWorld/icpp-pro --log | awk -F'\t' -v c="$candid" '/greet\.wasm\.sha256/ {job = $1} index($0, c) {used[$1]} END {exit !(job in used)}' && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n greet-wasm -D "$d" && make greet-deploy-ic WASM="$d/greet.wasm"
   ```
-  It checks the wasm against the sha256 in the artifact, deploys it, and fails
-  unless the canister then runs exactly that wasm. Always download by run ID,
-  from the run of the release: the sha256 is in the same artifact, so it shows
-  a damaged file, not where the wasm came from. `make greet-deploy-ic` without
-  `WASM` builds the wasm on your machine instead.
+  The `awk` stops the command when the job that built the wasm used another
+  icpp-candid commit than the tagged one: each job of that run checks out
+  icpp-candid by itself. When it stops there, or finds no run, wait for the
+  tag's run and use its ID as `id`. `greet-deploy-ic` checks the wasm against
+  the sha256 in the artifact, deploys it, and fails unless the canister then
+  runs exactly that wasm. Always download by run ID, from one of these two runs:
+  the sha256 is in the same artifact, so it shows a damaged file, not where the
+  wasm came from. `make greet-deploy-ic` without `WASM` builds the wasm on your
+  machine instead.
 - Bump the sibling version pins to the released version:
   - `icpp-demos/requirements.txt` — `icpp-pro>=X.Y.Z`, through an icpp-demos PR.
   - llama_cpp_canister and email-canister bump their own pins: hand each the
     bump through its `_handoff/`. For llama that is `requirements.txt`
     (`icpp-pro==X.Y.Z`) and `docker/docker-compose.yml` (the
     `icpp: &icpp "X.Y.Z"` anchor and the
-    `name: &base_name "llama-cpp-canister-build:icpp-X.Y.Z"` literal). The wasm
-    hash changes with an icpp-pro bump: llama's own release process
+    `name: &base_name "llama-cpp-canister-build:icpp-X.Y.Z"` literal). Say in
+    both handoffs that every bump changes the wasm hash, also when no code
+    changed: the wasm's `icp:private icpp:compiler` section holds icpp-pro's
+    version. llama's own release process
     (`.claude/skills/llama_cpp_canister-release`) rebuilds and tests its docker
     wasm against the published release; never run that docker leg from here.
     `make check-sibling-pins` does not read email-canister's pin: the Result
@@ -466,13 +474,14 @@ project, the first public push of a fix, and each publication of an advisory.
     `siblings-verify` run that the push of the tagged commit to `main` started
     keeps it as the artifact `api-reference-wasm`, for 90 days, after testing
     it. From the root of icpp-demos, with icpp-pro next to it, both on an
-    up-to-date `main`:
+    up-to-date `main`, with the tags of icpp-pro and its icpp-candid fetched:
     ```bash
-    id=$(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --branch main --event push --commit "$(git -C ../icpp-pro rev-parse 'vx.y.z^{commit}')" --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n api-reference-wasm -D "$d" && make api-reference-deploy-ic WASM="$d/demo.wasm"
+    id=$(gh run list -R icppWorld/icpp-pro --workflow siblings-verify.yml --branch main --event push --commit "$(git -C ../icpp-pro rev-parse 'vx.y.z^{commit}')" --status success --limit 1 --json databaseId --jq '.[0].databaseId') && [ -n "$id" ] && candid=$(git -C ../icpp-pro/icpp-candid rev-parse 'vx.y.z^{commit}') && gh run view "$id" -R icppWorld/icpp-pro --log | grep -c "$candid" && d=$(mktemp -d) && gh run download "$id" -R icppWorld/icpp-pro -n api-reference-wasm -D "$d" && make api-reference-deploy-ic WASM="$d/demo.wasm"
     ```
-    It makes the same checks as the greet deploy. The filters leave out the runs
-    started by hand: those can have tested a branch of icpp-demos that is not
-    merged. If the command finds no run, or `canisters/api_reference` changed on
-    icpp-demos' `main` after that run, start one without overrides, with
+    It makes the same checks as the greet deploy, that of the icpp-candid commit
+    included. The filters leave out the runs started by hand: those can have
+    tested a branch of icpp-demos that is not merged. If the command finds no
+    run, the run used another icpp-candid commit, or `canisters/api_reference`
+    changed on icpp-demos' `main` after that run, start one without overrides, with
     `gh workflow run siblings-verify.yml -R icppWorld/icpp-pro --ref vx.y.z`, and
     once it has passed, use the ID from the URL it prints as `id`.

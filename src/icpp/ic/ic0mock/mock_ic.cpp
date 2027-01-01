@@ -36,9 +36,6 @@
 #include <sstream>
 #include <utility>
 
-// Runs the callback of a timer: see ic_timers.h
-static constexpr char TIMER_METHOD[] = "__icpp_timer";
-
 #if defined(__cpp_impl_coroutine)
 extern "C" void icpp_call_callback(uintptr_t env); // ic_async.cpp
 #endif
@@ -54,6 +51,14 @@ static bool is_async_call(uintptr_t fun) {
 #endif
 }
 
+extern "C" void icpp_timer_callback(uintptr_t env); // ic_timers.cpp
+
+// A call of __icpp_timer by the timers of icpp-pro, and not one that a canister
+// makes with ic0_call_new itself
+static bool is_timer_call(uintptr_t fun) {
+  return fun == reinterpret_cast<uintptr_t>(&icpp_timer_callback);
+}
+
 MockIC::MockIC(const bool &exit_on_fail) {
   m_tests_total = 0;
   m_tests_failed = 0;
@@ -63,7 +68,8 @@ MockIC::MockIC(const bool &exit_on_fail) {
 
   global_mockIC = this;
 
-  register_method(TIMER_METHOD, icpp_timer);
+  // Runs the callback of a timer: see ic_timers.h
+  register_method("__icpp_timer", icpp_timer);
   // A test may call an entry point, e.g. canister_global_timer, before its
   // first run_test: the calls it makes need a call context
   m_canister_self = CandidTypePrincipal(std::string(MOCKIC_CANISTER_SELF));
@@ -582,7 +588,7 @@ void MockIC::run_message(const std::function<void()> &message) {
     for (size_t i = calls; i < m_calls.size(); ++i) {
       const PendingCall &call = m_calls[i];
       m_contexts[context].outstanding--;
-      if (call.method == TIMER_METHOD) {
+      if (is_timer_call(call.fun)) {
         IcTimers::instance().call_done((uint32_t)call.env, true);
         continue;
       }
@@ -612,8 +618,10 @@ void MockIC::record_trap(size_t index, const std::string &message) {
       ctx.trapped = true;
       ctx.trap_message = message;
     }
-    if (ctx.method != TIMER_METHOD || ctx.from_call < 0) return;
-    index = m_calls[(size_t)ctx.from_call].origin;
+    if (ctx.from_call < 0) return;
+    const PendingCall &call = m_calls[(size_t)ctx.from_call];
+    if (!is_timer_call(call.fun)) return;
+    index = call.origin;
   }
 }
 
@@ -888,7 +896,7 @@ void MockIC::deliver_request(size_t call_index) {
     if (!m_contexts[index].done) {
       respond(index, false, {}, 5, std::string("trapped: ") + e.what());
     }
-    if (call.method == TIMER_METHOD) {
+    if (is_timer_call(call.fun)) {
       record_trap(index, std::string("trapped: ") + e.what());
     }
   }

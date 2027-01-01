@@ -63,6 +63,21 @@ def test_reads_origin_main_not_the_checkout(origin: Path) -> None:
     assert (clone / REQUIREMENTS).read_text(encoding="utf-8") == "icpp-pro>=9.9.9\n"
 
 
+@pytest.mark.usefixtures("origin")
+def test_reads_the_remote_branch_not_a_local_one() -> None:
+    # git takes refs/heads/origin/main for origin/main before the remote's
+    clone = check_sibling_pins.REPOS_PATH / "icpp-demos"
+    git(clone, "checkout", "--quiet", "-b", "origin/main")
+    commit_pin(clone, "9.9.9")
+
+    failures: List[str] = []
+    check_sibling_pins.fetch_siblings(failures)
+    pin = check_sibling_pins.extract_sibling(
+        ("icpp-demos", REQUIREMENTS), PIN, failures
+    )
+    assert (pin, failures) == ("1.0.0", [])
+
+
 def test_a_failed_fetch_is_a_failure(origin: Path) -> None:
     origin.rename(origin.with_name("gone"))
     failures: List[str] = []

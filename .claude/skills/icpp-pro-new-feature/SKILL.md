@@ -59,9 +59,9 @@ failing Makefile targets one at a time (the guide names them).
 
 The sibling repos are verified in CI by `siblings-verify`, on a push that
 changes its paths (source, scripts, build files): icpp-docs on every such
-push, icpp-demos on `main`, or on a branch when icpp-demos or icpp-candid has
-a branch of the same name; see the `icpp-pro-verify-siblings` skill. Never
-run them as a whole locally.
+push, icpp-demos, llama_cpp_canister and email-canister on `main`, or on a
+branch when that sibling or icpp-candid has a branch of the same name; see the
+`icpp-pro-verify-siblings` skill. Never run them as a whole locally.
 icpp-candid has no CI of its own: for a change there, start icpp-pro's CI and
 `siblings-verify` on icpp-pro's branch of the same name (README.md,
 Contributing); no red CI on an icpp-candid PR means nothing ran.

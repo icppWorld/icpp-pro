@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 import typer
-from icpp.run_shell_cmd import run_shell_cmd
+from icpp.run_shell_cmd import run_shell_cmd, usable_cpu_count
 from icpp.smoketest import IDENTITY_ENV_VAR
 
 SCRIPTS_PATH = Path(__file__).parent
@@ -71,7 +71,7 @@ def default_jobs(n_canisters: int) -> int:
     (3-4 vCPU -> 1 job, unchanged behaviour) safe while still giving a
     developer machine real concurrency.
     """
-    return max(1, min(n_canisters, (os.cpu_count() or 1) // 4))
+    return max(1, min(n_canisters, usable_cpu_count() // 4))
 
 
 def run_step(cmd: str, cwd: Path, log: List[str], stream: bool = False) -> None:
@@ -316,7 +316,7 @@ def main() -> int:
 
     typer.echo(
         f"Testing {len(canister_paths)} canisters with {jobs} job(s) "
-        f"on {os.cpu_count()} core(s): "
+        f"on {usable_cpu_count()} core(s): "
         f"{', '.join(p.name for p in canister_paths)}"
     )
 

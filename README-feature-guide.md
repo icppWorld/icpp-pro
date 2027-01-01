@@ -191,23 +191,23 @@ path.
 The sibling repos are verified in CI by `.github/workflows/siblings-verify.yml`:
 the legs together start dozens of clang processes and a local network per demo
 canister, too heavy for one machine. Each leg runs on its own runner, in
-parallel, so the check takes as long as its slowest leg (~30 min, the demos):
+parallel, so the check takes as long as its slowest leg (up to an hour,
+llama_cpp_canister):
 
-| Leg   | Runs                                                                                   |
-|-------|----------------------------------------------------------------------------------------|
-| docs  | icpp-docs' strict `make mkdocs-build`: a moved `// docs start:` marker fails it        |
-| demos | icpp-demos' own `verify-dev.yml`: every demo canister, native and deployed (`JOBS=3`)  |
-
-The llama_cpp_canister native leg and the email-canister leg are added once
-their own workflows accept the refs (`workflow_call`).
+| Leg                | Runs                                                                                           |
+|--------------------|------------------------------------------------------------------------------------------------|
+| docs               | icpp-docs' strict `make mkdocs-build`: a moved `// docs start:` marker fails it                |
+| demos              | icpp-demos' own `verify-dev.yml`: every demo canister, native and deployed (`JOBS=3`), ~30 min |
+| llama_cpp_canister | its own `cicd-mac.yml`: the native tests with real models, on Intel macOS, up to an hour       |
+| email-canister     | its own `cicd.yml`: the builds, and the native, replica and webmail tests, ~15 min             |
 
 - **When it runs:** on a push that changes `src/`, `Makefile`, `scripts/`,
   `pyproject.toml`, `version_clang.txt`, `.github/trigger.txt`,
   `.github/actions/` or the workflow. The docs leg takes seconds and runs on
-  every such push. The demos leg takes about half an hour, so on a branch it
-  runs only when icpp-demos or icpp-candid has a branch of the same name, a
-  change that spans repos; every such push to `main` (a merge, a version
-  bump) and every dispatch runs it. A newer push cancels the older push run
+  every such push. The other legs are long, so on a branch each runs only when
+  its sibling or icpp-candid has a branch of the same name, a change that spans
+  repos; every such push to `main` (a merge, a version bump) and every dispatch
+  runs them all. A newer push cancels the older push run
   on the same branch, `main` included; a dispatch has its own group, so a push
   never cancels it. icpp-candid has no CI of its own: for an icpp-candid
   change, start icpp-pro's CI and `siblings-verify` on icpp-pro's branch of
@@ -221,13 +221,14 @@ their own workflows accept the refs (`workflow_call`).
   branch before icpp-pro's; after a sibling fix, start a new run, or re-run all
   jobs: re-running only the failed jobs tests the old commits again. A dispatch
   can override each ref (`-f icpp-demos-ref=<ref>`, `-f icpp-docs-ref=<ref>`,
-  `-f icpp-candid-ref=<ref>`).
+  `-f icpp-candid-ref=<ref>`, `-f llama-ref=<ref>`,
+  `-f email-canister-ref=<ref>`).
 - **A change in a sibling only:** icpp-pro has no branch of that name, so run
   it on `main` with an override for each sibling that has the branch, e.g.
   `--ref main -f icpp-demos-ref=<branch> -f icpp-docs-ref=<branch>`. Such a
   run has its own concurrency group: it neither waits behind nor cancels the
-  runs of `main`. The demos leg always runs icpp-demos' `verify-dev.yml` from
-  its `main`, so a change to that workflow itself runs only after it merges.
+  runs of `main`. A leg always runs the sibling's own workflow from its
+  `main`, so a change to that workflow itself runs only after it merges.
 - **What it does not cover:** llama's docker wasm build. It installs icpp-pro
   from PyPI at the version its `docker-compose.yml` pins, so it can only test a
   published release: it is part of llama_cpp_canister's own release process,

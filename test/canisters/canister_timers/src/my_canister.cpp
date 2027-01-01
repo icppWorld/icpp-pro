@@ -10,6 +10,9 @@
 // - start_recurring_and_trapping_inline(period_ns) : a recurring timer, and an
 //                                inline one that traps. Returns the id of the
 //                                second.
+// - start_filling_call_queue() : makes calls to itself until the IC refuses
+//                                one, and keeps them open. Local network only.
+// - release_call_queue()       : lets those calls finish.
 // - stop_timer(id)             : cancels a previously registered timer.
 // - get_*                      : query counters / registry size.
 // - reset_counts()             : zero counters and cancel all timers.
@@ -88,6 +91,59 @@ void start_recurring_and_trapping_inline() {
       period_ns, []() { IC_API::trap("the inline callback traps on purpose"); },
       IC_API::TimerCallback::Inline);
   ic_api.to_wire(CandidTypeNat64{id});
+}
+
+namespace {
+bool g_call_queue_full{false};
+bool g_call_queue_released{false};
+} // namespace
+
+// Calls itself before it replies, so each call stays open until the calls after
+// it have finished. The one whose own call the IC refuses - the queue holds 500
+// calls - keeps them all open until release_call_queue(), or for 2 minutes at
+// most. Its calls of raw_rand go to another queue.
+IC_Async fill_call_queue_async() {
+  IC_API ic_api(CanisterUpdate{"fill_call_queue"}, false);
+  ic_api.from_wire();
+  IC_CallResult<IC_CallReply> r = co_await IC_Call::bounded_wait(
+      ic_api.get_canister_self(), "fill_call_queue");
+  if (!r && r.error().kind == IC_CallError::Kind::CallPerformFailed) {
+    g_call_queue_full = true;
+    uint64_t until = IC_API::time() + 120'000'000'000;
+    while (!g_call_queue_released && IC_API::time() < until) {
+      (void)co_await IC_Management::raw_rand();
+    }
+    g_call_queue_full = false;
+  }
+  ic_api.to_wire();
+}
+void fill_call_queue() { fill_call_queue_async(); }
+
+// '()' -> '(bool)': whether it started
+IC_Async start_filling_call_queue_async() {
+  IC_API ic_api(CanisterUpdate{"start_filling_call_queue"}, false);
+  ic_api.from_wire();
+  g_call_queue_released = false;
+  // An open call reserves the cycles for its response
+  CandidTypePrincipal self = ic_api.get_canister_self();
+  IC_CallResult<void> r = co_await IC_Management::provisional_top_up_canister(
+      self, __uint128_t(200'000'000'000'000));
+  if (r) r = IC_Call::bounded_wait(self, "fill_call_queue").oneway();
+  ic_api.to_wire(CandidTypeBool{r.has_value()});
+}
+void start_filling_call_queue() { start_filling_call_queue_async(); }
+
+void release_call_queue() {
+  IC_API ic_api(CanisterUpdate{std::string(__func__)}, false);
+  ic_api.from_wire();
+  g_call_queue_released = true;
+  ic_api.to_wire();
+}
+
+void is_call_queue_full() {
+  IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
+  ic_api.from_wire();
+  ic_api.to_wire(CandidTypeBool{g_call_queue_full});
 }
 
 void stop_timer() {

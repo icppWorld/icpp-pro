@@ -5,6 +5,10 @@ service : {
   start_trapping_one_shot : () -> (nat64);
   start_trapping_recurring : (nat64) -> (nat64);
   start_recurring_and_trapping_inline : (nat64) -> (nat64);
+  fill_call_queue : () -> ();
+  start_filling_call_queue : () -> (bool);
+  release_call_queue : () -> ();
+  is_call_queue_full : () -> (bool) query;
   stop_timer : (nat64) -> (bool);
   get_one_shot_count : () -> (nat64) query;
   get_recurring_count : () -> (nat64) query;

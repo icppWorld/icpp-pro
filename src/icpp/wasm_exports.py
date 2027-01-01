@@ -9,8 +9,13 @@ of their names, and its rules for canister_ names.
 
 This reads the export section without any dependency, so the check also runs
 when a project opts out of the globals-limit fix.
+
+A name that is exported twice has its own check, right after the link: wasm
+forbids it, so wasi2ic already fails on such a module, without saying what to
+do about it.
 """
 
+from collections import Counter
 from pathlib import Path
 from typing import List, Tuple
 
@@ -163,6 +168,20 @@ def _check_methods(wasm_path: Path, methods: List[bytes]) -> None:
                 f"update."
             )
         seen.add(method)
+
+
+def check_duplicate_exports(wasm_path: Path) -> None:
+    """Raises WasmExportsError when the linked wasm exports a name twice."""
+    counts = Counter(name for name, _ in _read_exports(wasm_path))
+    twice = [_decode(name) for name, count in counts.items() if count > 1]
+    if twice:
+        raise WasmExportsError(
+            f"{wasm_path} exports {', '.join(twice[:5])} more than once.\n"
+            f"       For a function, declare the entry point once, and with "
+            f"WASM_SYMBOL_EXPORTED. A plain export_name does not replace a "
+            f"function that icpp-pro exports by default, such as its "
+            f"canister_pre_upgrade: both are then exported."
+        )
 
 
 def check_export_limit(wasm_path: Path) -> str:

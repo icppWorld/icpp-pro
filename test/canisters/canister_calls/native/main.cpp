@@ -8,8 +8,11 @@
 
 #include "main.h"
 
+#include <csignal>
 #include <iostream>
 #include <string>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "../src/my_canister.h"
 
@@ -224,6 +227,29 @@ void check_call_all(MockIC &mockIC, const std::string &name,
   args.append(CandidTypeVecText{&out});
   decode(out_hex, args);
   check(out == expected, name + ": the results, in the order of the calls");
+}
+
+// Candid hex of the arguments of trap_with_guard, called on the canister itself
+std::string guard_args(const std::string &also) {
+  CandidArgs args;
+  args.append(CandidTypePrincipal{std::string(MOCKIC_CANISTER_SELF)});
+  args.append(CandidTypeText{also});
+  VecBytes bytes = CandidSerialize(args).get_B();
+  return bytes.as_hex_string();
+}
+
+// Whether run() ends the process with abort(), as std::terminate does. It runs
+// in a child process
+template <typename Fn> bool aborts(Fn run) {
+  std::cout.flush();
+  pid_t pid = fork();
+  if (pid == 0) {
+    run();
+    _exit(0);
+  }
+  int status{0};
+  return pid > 0 && waitpid(pid, &status, 0) == pid && WIFSIGNALED(status) &&
+         WTERMSIG(status) == SIGABRT;
 }
 
 // '()' -> trap while calls are in flight (the IC_API constructor path)
@@ -458,6 +484,28 @@ int main() {
               after.before == before.before && after.in_flight == 0,
           "call_then_trap, no argument: the frame's parameter destroyed");
   }
+
+  // The destructor of an RAII guard runs while the trap unwinds, still in the
+  // reply callback, where the Mock IC allows a call and a reply. Both are
+  // dropped with the message that trapped, and the flag is cleared. (On the IC
+  // the destructor runs in the cleanup callback, which allows neither, and the
+  // flag stays set: see the deployed test.)
+  for (const std::string also : {"none", "call", "reply"}) {
+    mockIC.run_trap_test("trap_with_guard, also: " + also, trap_with_guard,
+                         guard_args(also), silent_on_trap, my_principal,
+                         "trap_with_guard: trapped on purpose");
+    check(mockIC.pending_calls() == 0, "trap_with_guard: no call queued");
+    mockIC.run_test("is_busy: cleared, also: " + also, is_busy, EMPTY,
+                    "4449444c00017e00", silent_on_trap, my_principal);
+  }
+  // A trap in the destructor ends the whole native run: a C++ exception can't
+  // leave a destructor
+  check(aborts([&]() {
+          mockIC.run_trap_test("trap_with_guard, also: trap", trap_with_guard,
+                               guard_args("trap"), silent_on_trap,
+                               my_principal);
+        }),
+        "trap_with_guard: a trap in the destructor ends the run");
 
   // A coroutine that awaits another coroutine: IC_Task
   run_text_test(mockIC, "task_greet self", task_greet, GREET_SELF,

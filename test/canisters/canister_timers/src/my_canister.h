@@ -22,6 +22,13 @@ void start_trapping_recurring()
     WASM_SYMBOL_EXPORTED("canister_update start_trapping_recurring");
 void start_recurring_and_trapping_inline()
     WASM_SYMBOL_EXPORTED("canister_update start_recurring_and_trapping_inline");
+void fill_call_queue() WASM_SYMBOL_EXPORTED("canister_update fill_call_queue");
+void start_filling_call_queue()
+    WASM_SYMBOL_EXPORTED("canister_update start_filling_call_queue");
+void release_call_queue()
+    WASM_SYMBOL_EXPORTED("canister_update release_call_queue");
+void is_call_queue_full()
+    WASM_SYMBOL_EXPORTED("canister_query is_call_queue_full");
 void stop_timer() WASM_SYMBOL_EXPORTED("canister_update stop_timer");
 void reset_counts() WASM_SYMBOL_EXPORTED("canister_update reset_counts");
 

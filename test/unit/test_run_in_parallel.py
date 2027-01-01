@@ -5,7 +5,7 @@ a worker's exception unless its result is consumed. A C++ file that failed to
 compile left `icpp build-wasm` exiting 0 with a wasm that lacked that file.
 
 Also: --jobs / ICPP_JOBS caps how many files compile at the same time; without
-them it is one per CPU.
+them it is one per CPU that the process may use, also in a container.
 """
 
 # pylint: disable=missing-function-docstring
@@ -14,6 +14,7 @@ import concurrent.futures
 import os
 import subprocess
 import threading
+from pathlib import Path
 from typing import Optional
 
 import pytest
@@ -21,7 +22,8 @@ import typer
 from typer.testing import CliRunner
 
 from icpp.options_build import JobsOption
-from icpp.run_shell_cmd import run_in_parallel
+from icpp import run_shell_cmd
+from icpp.run_shell_cmd import run_in_parallel, usable_cpu_count
 
 
 def test__raises_when_one_call_fails() -> None:
@@ -77,7 +79,6 @@ def test__runs_at_most_jobs_calls_at_the_same_time() -> None:
     [
         (None, 6, 6),
         (None, 64, 64),
-        (None, None, 1),  # the number of CPUs is unknown
         (3, 6, 3),
         (8, 6, 8),
     ],
@@ -85,7 +86,7 @@ def test__runs_at_most_jobs_calls_at_the_same_time() -> None:
 def test__without_jobs_the_pool_has_one_thread_per_cpu(
     monkeypatch: pytest.MonkeyPatch,
     jobs: Optional[int],
-    cpus: Optional[int],
+    cpus: int,
     expected: int,
 ) -> None:
     sizes: list[Optional[int]] = []
@@ -98,9 +99,53 @@ def test__without_jobs_the_pool_has_one_thread_per_cpu(
             super().__init__(max_workers)
 
     monkeypatch.setattr(concurrent.futures, "ThreadPoolExecutor", Pool)
-    monkeypatch.setattr(os, "cpu_count", lambda: cpus)
+    monkeypatch.setattr(run_shell_cmd, "usable_cpu_count", lambda: cpus)
     run_in_parallel(str, ["a.cpp"], jobs=jobs)
     assert sizes == [expected]
+
+
+@pytest.mark.parametrize(
+    "cpu_max, expected",
+    [
+        (None, 8),  # not in a container, or cgroup v1
+        ("max 100000", 8),  # a container without a quota
+        ("200000 100000", 2),  # docker run --cpus 2
+        ("150000 100000", 2),  # --cpus 1.5
+        ("50000 100000", 1),  # --cpus 0.5
+        ("3200000 100000", 8),  # a quota above the CPUs it may run on
+    ],
+)
+def test__a_container_quota_limits_the_cpus(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    cpu_max: Optional[str],
+    expected: int,
+) -> None:
+    path = tmp_path / "cpu.max"
+    if cpu_max is not None:
+        path.write_text(f"{cpu_max}\n", encoding="utf-8")
+    monkeypatch.setattr(run_shell_cmd, "CGROUP_CPU_MAX", path)
+    monkeypatch.setattr(os, "process_cpu_count", lambda: 8, raising=False)
+    assert usable_cpu_count() == expected
+
+
+def test__a_cpuset_limits_the_cpus(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Python 3.11 and 3.12 on Linux, in `docker run --cpuset-cpus 0,1,5`
+    monkeypatch.setattr(run_shell_cmd, "CGROUP_CPU_MAX", tmp_path / "none")
+    monkeypatch.delattr(os, "process_cpu_count", raising=False)
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _: {0, 1, 5}, raising=False)
+    monkeypatch.setattr(os, "cpu_count", lambda: 64)
+    assert usable_cpu_count() == 3
+
+
+def test__an_unknown_number_of_cpus_is_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(run_shell_cmd, "CGROUP_CPU_MAX", tmp_path / "none")
+    monkeypatch.setattr(os, "process_cpu_count", lambda: None, raising=False)
+    assert usable_cpu_count() == 1
 
 
 def jobs_probe() -> tuple[typer.Typer, list[Optional[int]]]:

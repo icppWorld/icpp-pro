@@ -27,7 +27,7 @@ by section, in order. This skill only lists what is easy to get wrong.
 - **Start the long work right after the version bump, in parallel:** the
   review-only PRs and their deep reviews, and, when the maintainer chose the
   long fuzz run, `fuzz.yml` with `seconds=3600`. The version-bump push starts
-  `siblings-verify`, demos leg included, and `cicd-ubuntu` with its upgrade
+  `siblings-verify` with every leg, and `cicd-ubuntu` with its upgrade
   test by itself; a run counts only if it started after the icpp-candid commit
   to tag reached `main`.
   Wait on each run in the background, one wait per run, with a time limit

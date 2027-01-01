@@ -22,6 +22,8 @@ void call_profile() WASM_SYMBOL_EXPORTED("canister_update call_profile");
 void call_reject() WASM_SYMBOL_EXPORTED("canister_update call_reject");
 void call_trap() WASM_SYMBOL_EXPORTED("canister_update call_trap");
 void call_then_trap() WASM_SYMBOL_EXPORTED("canister_update call_then_trap");
+void trap_with_guard() WASM_SYMBOL_EXPORTED("canister_update trap_with_guard");
+void is_busy() WASM_SYMBOL_EXPORTED("canister_query is_busy");
 void two_coroutines() WASM_SYMBOL_EXPORTED("canister_update two_coroutines");
 void call_with_cycles()
     WASM_SYMBOL_EXPORTED("canister_update call_with_cycles");

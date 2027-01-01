@@ -18,6 +18,7 @@ from icpp.wasm_exports import (
     EXPORT_IF_DEFINED,
     SYSTEM_FUNCTIONS,
     WasmExportsError,
+    check_duplicate_exports,
     check_export_limit,
     export_names,
 )
@@ -194,6 +195,20 @@ def test__a_method_under_two_call_types_fails(tmp_path: Path) -> None:
     exports = [("canister_query get", FUNC), ("canister_update get", FUNC)]
     with pytest.raises(WasmExportsError, match="exports the method get twice"):
         check_export_limit(_write(tmp_path, _wasm(exports)))
+
+
+@pytest.mark.parametrize("name", ["canister_pre_upgrade", "canister_query get"])
+def test__a_name_exported_twice_fails(tmp_path: Path, name: str) -> None:
+    exports = [(name, FUNC), ("canister_query greet", FUNC), (name, FUNC)]
+    with pytest.raises(WasmExportsError) as e:
+        check_duplicate_exports(_write(tmp_path, _wasm(exports)))
+    assert f"exports {name} more than once" in str(e.value)
+    assert "WASM_SYMBOL_EXPORTED" in str(e.value)
+
+
+def test__names_exported_once_pass(tmp_path: Path) -> None:
+    exports = [("canister_query greet", FUNC)] + [(n, FUNC) for n in SYSTEM_FUNCTIONS]
+    check_duplicate_exports(_write(tmp_path, _wasm(exports)))
 
 
 def test__a_wasm_without_methods_warns(tmp_path: Path) -> None:

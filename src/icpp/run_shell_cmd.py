@@ -227,10 +227,13 @@ def run_shell_cmd(
 
 def _affinity_cpu_count() -> int:
     """The CPUs this process may run on, which a cpuset can limit."""
-    if hasattr(os, "process_cpu_count"):  # Python 3.13 and later
-        return os.process_cpu_count() or 1
-    if hasattr(os, "sched_getaffinity"):  # Linux
-        return len(os.sched_getaffinity(0))
+    try:
+        if hasattr(os, "process_cpu_count"):  # Python 3.13 and later
+            return os.process_cpu_count() or 1
+        if hasattr(os, "sched_getaffinity"):  # Linux
+            return len(os.sched_getaffinity(0))
+    except OSError:  # a sandbox that blocks the system call
+        pass
     return os.cpu_count() or 1
 
 

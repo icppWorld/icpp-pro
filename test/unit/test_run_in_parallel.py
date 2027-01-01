@@ -140,6 +140,22 @@ def test__a_cpuset_limits_the_cpus(
     assert usable_cpu_count() == 3
 
 
+@pytest.mark.parametrize("name", ["process_cpu_count", "sched_getaffinity"])
+def test__a_blocked_affinity_call_falls_back_to_all_cpus(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str
+) -> None:
+    # A sandbox can refuse the system call: process_cpu_count makes it on Python
+    # 3.13 and later, sched_getaffinity on 3.11 and 3.12
+    def blocked(*_args: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(run_shell_cmd, "CGROUP_CPU_MAX", tmp_path / "none")
+    monkeypatch.delattr(os, "process_cpu_count", raising=False)
+    monkeypatch.setattr(os, name, blocked, raising=False)
+    monkeypatch.setattr(os, "cpu_count", lambda: 6)
+    assert usable_cpu_count() == 6
+
+
 def test__an_unknown_number_of_cpus_is_one(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
